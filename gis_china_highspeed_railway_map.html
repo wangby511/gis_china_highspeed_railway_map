@@ -319,7 +319,7 @@
                 </div>
             </div>
 
-            <!-- OpenRailwayMap 瓦片叠加与辅助显示 -->
+            <!-- OpenRailwayMap 瓦片叠加 -->
             <div class="pt-2 border-t border-slate-200/80 space-y-2">
                 <div class="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                     <i class="fa-solid fa-train text-slate-700"></i>
@@ -333,28 +333,6 @@
                     <input type="checkbox" id="chkOrmSpeed" onchange="toggleOrmLayer('speed', this.checked)" class="rounded text-[#dc2626] focus:ring-0 w-3.5 h-3.5" />
                     <span>最高限速图层 (Speed)</span>
                 </label>
-                <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer hover:text-slate-900">
-                    <input type="checkbox" id="chkAlwaysLabels" onchange="toggleAlwaysLabels(this.checked)" class="rounded text-[#dc2626] focus:ring-0 w-3.5 h-3.5" />
-                    <span>全局显示全部车站与站名 (初始仅省会)</span>
-                </label>
-            </div>
-        </div>
-
-        <!-- 右下角小字体异步进度条：Overpass 真实铁轨矢量加载与车站自动吸附进度 -->
-        <div id="osmProgressBox" class="absolute bottom-6 right-4 z-20 bg-slate-900/90 backdrop-blur-md text-white px-3 py-2 rounded-lg shadow-lg border border-slate-700/80 w-[290px] transition-opacity duration-500">
-            <div class="flex items-center justify-between text-[11px] font-medium mb-1">
-                <span id="osmProgressTitle" class="flex items-center gap-1.5 text-slate-100 truncate">
-                    <i id="osmProgressIcon" class="fa-solid fa-circle-notch fa-spin text-red-400"></i>
-                    <span>正在从 Overpass 加载真实铁轨矢量...</span>
-                </span>
-                <span id="osmProgressPct" class="text-red-400 font-bold ml-1 shrink-0">0%</span>
-            </div>
-            <div class="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
-                <div id="osmProgressBar" class="h-full bg-gradient-to-r from-red-500 to-amber-400 transition-all duration-300" style="width: 5%"></div>
-            </div>
-            <div class="flex items-center justify-between mt-1 text-[10px] text-slate-400">
-                <span id="osmProgressSub" class="truncate">初始化精确走廊与本地缓存...</span>
-                <button onclick="forceReSyncOSM()" class="text-red-300 hover:text-white underline ml-2 shrink-0">强制重载</button>
             </div>
         </div>
     </main>
@@ -2294,7 +2272,6 @@
     let currentTab = 'province';
     let currentSearchQuery = '';
     let trackOpacity = 1.0;
-    let alwaysShowLabels = false;
     let currentBaseMap = 'topo';
     let focusedStationName = null;
     let isFlyingToStation = false;
@@ -2305,592 +2282,12 @@
     const BASE_MAX_ZOOM = { topo: 13, sat: 17 };
     const MAP_MIN_ZOOM = 4;
 
-    // 存放每条线路最终用于绘制的多段折线集合
+    // 存放每条线路解码后的多段折线集合
     let osmTrackGeometries = {};
-    let rawOSMTrackSegments = {};
-    let loadedWayIds = new Set();
 
     // ============================================================================
-    // 5. IndexedDB 本地持久化缓存与右下角进度条控制
+    // 5. 预置高密度 WGS-84 铁轨真实走向折线（全网 229 条线路，Google Polyline 1e-5 精度 ≈ 1.1m）
     // ============================================================================
-    function openCacheDB() {
-        return new Promise((resolve) => {
-            try {
-                const req = indexedDB.open('ChinaHSR_GIS_DB', 2);
-                req.onupgradeneeded = (e) => {
-                    const db = e.target.result;
-                    if (!db.objectStoreNames.contains('tracks')) {
-                        db.createObjectStore('tracks');
-                    }
-                };
-                req.onsuccess = (e) => resolve(e.target.result);
-                req.onerror = () => resolve(null);
-            } catch (err) {
-                resolve(null);
-            }
-        });
-    }
-
-    async function getTrackCacheIDB(key) {
-        const db = await openCacheDB();
-        if (!db) return null;
-        return new Promise((resolve) => {
-            try {
-                const tx = db.transaction('tracks', 'readonly');
-                const req = tx.objectStore('tracks').get(key);
-                req.onsuccess = () => resolve(req.result || null);
-                req.onerror = () => resolve(null);
-            } catch (e) {
-                resolve(null);
-            }
-        });
-    }
-
-    async function setTrackCacheIDB(key, val) {
-        const db = await openCacheDB();
-        if (!db) return;
-        return new Promise((resolve) => {
-            try {
-                const tx = db.transaction('tracks', 'readwrite');
-                tx.objectStore('tracks').put(val, key);
-                tx.oncomplete = () => resolve();
-                tx.onerror = () => resolve();
-            } catch (e) {
-                resolve();
-            }
-        });
-    }
-
-    let progressFadeTimer = null;
-    function updateOSMProgress(pct, titleText, subText) {
-        const box = document.getElementById('osmProgressBox');
-        const titleEl = document.getElementById('osmProgressTitle');
-        const pctEl = document.getElementById('osmProgressPct');
-        const barEl = document.getElementById('osmProgressBar');
-        const subEl = document.getElementById('osmProgressSub');
-        if (!box) return;
-
-        box.style.opacity = '1';
-        if (progressFadeTimer) clearTimeout(progressFadeTimer);
-
-        if (pctEl) pctEl.textContent = `${pct}%`;
-        if (barEl) barEl.style.width = `${pct}%`;
-        if (subText && subEl) subEl.textContent = subText;
-
-        if (pct >= 100) {
-            if (titleEl) {
-                titleEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i><span>真实铁轨矢量与站点校准已完成</span>`;
-            }
-            if (subEl && !subText) {
-                subEl.textContent = '已对齐 OpenRailwayMap 铁轨几何，放大可实时精修';
-            }
-            progressFadeTimer = setTimeout(() => {
-                box.style.opacity = '0.35';
-            }, 3500);
-        } else if (titleText && titleEl) {
-            titleEl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin text-red-400"></i><span>${titleText}</span>`;
-        }
-    }
-
-    // 计算点 (px, py) 到线段 (x1, y1)-(x2, y2) 上的最近投影点
-    function closestPointOnSegment(px, py, x1, y1, x2, y2) {
-        const dx = x2 - x1;
-        const dy = y2 - y1;
-        if (dx === 0 && dy === 0) return [x1, y1];
-        let t = ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy);
-        t = Math.max(0, Math.min(1, t));
-        return [x1 + t * dx, y1 + t * dy];
-    }
-
-    // 异步分块将全网车站坐标精确吸附至所属高铁轨道几何线上
-    async function snapStationsToOSMTracksAsync(onProgress) {
-        const total = ALL_STATIONS.length;
-        const batchSize = 25;
-        for (let i = 0; i < total; i += batchSize) {
-            const end = Math.min(total, i + batchSize);
-            for (let j = i; j < end; j++) {
-                const st = ALL_STATIONS[j];
-                let bestPt = null;
-                let minDist = 0.042; // 在约 4.2km 范围内自动微调吸附至真实 OSM 铁轨中心线
-
-                st.lines.forEach(lineId => {
-                    const segs = osmTrackGeometries[lineId] || [];
-                    segs.forEach(seg => {
-                        for (let k = 0; k < seg.length - 1; k++) {
-                            const proj = closestPointOnSegment(st.lat, st.lng, seg[k][0], seg[k][1], seg[k + 1][0], seg[k + 1][1]);
-                            const d = Math.hypot(st.lat - proj[0], st.lng - proj[1]);
-                            if (d < minDist) {
-                                minDist = d;
-                                bestPt = proj;
-                            }
-                        }
-                    });
-                });
-
-                if (bestPt) {
-                    st.lat = Number(bestPt[0].toFixed(5));
-                    st.lng = Number(bestPt[1].toFixed(5));
-                }
-            }
-            if (onProgress) {
-                const pct = 82 + Math.round((end / total) * 16);
-                onProgress(pct, `正在将车站吸附至真实铁轨中心线 (${end}/${total})...`);
-            }
-            await new Promise(r => setTimeout(r, 10));
-        }
-    }
-
-    // 计算点 (px, py) 到线段 (x1, y1)-(x2, y2) 的真实垂直最短距离
-    function pointToSegmentDist(px, py, x1, y1, x2, y2) {
-        const dx = x2 - x1;
-        const dy = y2 - y1;
-        if (dx === 0 && dy === 0) return Math.hypot(px - x1, py - y1);
-        let t = ((px - x1) * dx + (py - y1) * dy) / (dx * dx + dy * dy);
-        t = Math.max(0, Math.min(1, t));
-        return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-    }
-
-    // 计算一个坐标点到某条线路基准走廊折线的真实垂直距离
-    function distToLineCorridor(lat, lng, lineId) {
-        const baseSegs = getFallbackCorridorGeom(lineId);
-        let minD = Infinity;
-        for (let s = 0; s < baseSegs.length; s++) {
-            const seg = baseSegs[s];
-            for (let i = 0; i < seg.length - 1; i++) {
-                const d = pointToSegmentDist(lat, lng, seg[i][0], seg[i][1], seg[i + 1][0], seg[i + 1][1]);
-                if (d < minD) minD = d;
-            }
-        }
-        return minD;
-    }
-
-    // 排除与高铁并行的既有普速铁路名称
-    const CONVENTIONAL_EXCLUDE_REGEX = /(京沪线|京沪铁路|京广线|京广铁路|陇海线|陇海铁路|沪昆线|沪昆铁路|沪杭线|浙贛线|浙赣线|萧甬线|萧甬铁路|焦柳线|湘桂线|京哈线|沈大线|哈大线|成渝线|襄渝线|鹰厦线|外福线|宁芜线|宁芜铁路|宣杭线|新长线|水蚌线|淮南线|皖赣线)/;
-
-    // 跨历史阶段共线干线的精确经纬度分界规则（不裁剪真实弯道，仅按分界枢纽站切分历史开通区段）
-    const SECTION_GEO_FILTER = {
-        jingshi_shizheng: (lat, lng) => lat >= 34.74 && lat <= 40.05 && lng >= 113.50 && lng <= 116.55,
-        shiwu_zw: (lat, lng) => lat >= 30.58 && lat <= 34.78 && lng >= 113.55 && lng <= 114.65,
-        wuguang: (lat, lng) => lat >= 22.95 && lat <= 30.63 && lng >= 112.40 && lng <= 114.65,
-        hening: (lat, lng) => lat >= 31.80 && lat <= 32.22 && lng >= 117.28 && lng <= 118.83,
-        hewu: (lat, lng) => lat >= 30.55 && lat <= 31.95 && lng >= 114.22 && lng <= 117.34,
-        hanyi: (lat, lng) => lat >= 30.25 && lat <= 30.78 && lng >= 111.32 && lng <= 114.28,
-        yuli: (lat, lng) => lat >= 29.50 && lat <= 30.40 && lng >= 106.50 && lng <= 109.02,
-        hangyong: (lat, lng) => lat >= 29.83 && lat <= 30.33 && lng >= 120.18 && lng <= 121.58,
-        yongtaiwen: (lat, lng) => lat >= 27.94 && lat <= 29.89 && lng >= 120.52 && lng <= 121.65,
-        wenfu: (lat, lng) => lat >= 25.96 && lat <= 27.99 && lng >= 119.25 && lng <= 120.68,
-        fuxia: (lat, lng) => lat >= 24.44 && lat <= 26.15 && lng >= 118.02 && lng <= 119.48,
-        xiashen: (lat, lng) => lat >= 22.56 && lat <= 24.66 && lng >= 113.98 && lng <= 118.10,
-        zhengxi: (lat, lng) => lat >= 34.25 && lat <= 34.90 && lng >= 108.91 && lng <= 113.82,
-        xibao: (lat, lng) => lat >= 34.20 && lat <= 34.55 && lng >= 107.15 && lng <= 108.96,
-        huhang: (lat, lng) => lat >= 30.21 && lat <= 31.25 && lng >= 120.15 && lng <= 121.38
-    };
-
-    // 线路名称关键词与空间走廊匹配规则
-    const LINE_MATCH_RULES = [
-        { id: 'jinghu', regex: /京沪高速|京沪高鐵|京沪客|京沪高铁|丹昆特大桥|沧德特大桥|北京特大桥|天津特大桥|济南黄河|齐河黄河|蚌埠淮河|大胜关/ },
-        { id: 'jinxi_spur', regex: /京津联络|津沪联络|天津西联络/ },
-        { id: 'jingjin', regex: /京津城际/ },
-        { id: 'jinqin', regex: /津秦/ },
-        { id: 'jiaoji', regex: /胶济客/ },
-        { id: 'shitai', regex: /石太客/ },
-        { id: 'huning', regex: /沪宁城际|沪宁高速/ },
-        { id: 'xianning', regex: /仙宁/ },
-        { id: 'ninghang', regex: /宁杭/ },
-        { id: 'huhang', regex: /沪杭高速|沪杭客|沪昆高速|沪昆客/ },
-        { id: 'hangyong', regex: /杭甬高速|杭甬客|杭深/ },
-        { id: 'yongtaiwen', regex: /甬台温|杭深/ },
-        { id: 'wenfu', regex: /温福|杭深/ },
-        { id: 'fuxia', regex: /福厦|杭深/ },
-        { id: 'longxia', regex: /龙厦/ },
-        { id: 'xiashen', regex: /厦深|杭深/ },
-        { id: 'hening', regex: /合宁|宁蓉|沪汉蓉|大胜关/ },
-        { id: 'hebeng', regex: /合蚌/ },
-        { id: 'hewu', regex: /合武|宁蓉|沪汉蓉/ },
-        { id: 'hanyi', regex: /汉宜|宁蓉|沪汉蓉/ },
-        { id: 'yuli', regex: /渝利|宁蓉|沪汉蓉/ },
-        { id: 'chengguan', regex: /成灌/ },
-        { id: 'jingshi_shizheng', regex: /京广高速|京石客|石武客/ },
-        { id: 'shiwu_zw', regex: /京广高速|石武客/ },
-        { id: 'wuguang', regex: /武广|京广高速/ },
-        { id: 'guangshen', regex: /广深港|狮子洋/ },
-        { id: 'guangzhu', regex: /广珠城际/ },
-        { id: 'zhengxi', regex: /郑西|徐兰高速|徐兰客/ },
-        { id: 'xibao', regex: /西宝|徐兰高速|徐兰客/ },
-        { id: 'changjiu', regex: /昌九/ },
-        { id: 'xiangpu', regex: /向莆|昌福|永莆/ },
-        { id: 'hada', regex: /哈大|京哈高速|沈大高速/ },
-        { id: 'changji', regex: /长吉|长珲/ },
-        { id: 'panying', regex: /盘营/ },
-        { id: 'guangxi', regex: /衡柳|柳南|邕北|钦北高速|钦防/ },
-        { id: 'hainandong', regex: /海南东环|海南环岛/ }
-    ];
-
-    // 计算每条线路的包络边界框（带合理缓冲），防止同名跨区干线串线
-    const LINE_BBOX_CACHE = {};
-    function isPointInLineEnvelope(lat, lng, lineId, pad = 0.22) {
-        if (SECTION_GEO_FILTER[lineId]) {
-            return SECTION_GEO_FILTER[lineId](lat, lng);
-        }
-        if (!LINE_BBOX_CACHE[lineId]) {
-            const segs = getFallbackCorridorGeom(lineId);
-            let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
-            segs.forEach(seg => {
-                seg.forEach(p => {
-                    if (p[0] < minLat) minLat = p[0];
-                    if (p[0] > maxLat) maxLat = p[0];
-                    if (p[1] < minLng) minLng = p[1];
-                    if (p[1] > maxLng) maxLng = p[1];
-                });
-            });
-            LINE_BBOX_CACHE[lineId] = { minLat, maxLat, minLng, maxLng };
-        }
-        const b = LINE_BBOX_CACHE[lineId];
-        return lat >= (b.minLat - pad) && lat <= (b.maxLat + pad) &&
-               lng >= (b.minLng - pad) && lng <= (b.maxLng + pad);
-    }
-
-    function rebuildMergedTrackGeometries() {
-        ALL_LINES.forEach(line => {
-            const lineId = line.id;
-            const osmSegs = rawOSMTrackSegments[lineId] || [];
-            const fallbackBranches = getFallbackCorridorGeom(lineId);
-            if (osmSegs.length === 0) {
-                osmTrackGeometries[lineId] = fallbackBranches;
-                return;
-            }
-
-            // 如果该线路已经从 Overpass 获取了充足的 relation 成员铁轨段 (>= 8 段)，直接使用 100% 真实 OSM 铁轨，彻底销毁备用折线
-            if (osmSegs.length >= 8) {
-                osmTrackGeometries[lineId] = osmSegs;
-                return;
-            }
-
-            // 若仅局部视野加载了部分 OSM 铁轨段，则将已覆盖区间 (0.22° 范围) 的备用折线彻底移除
-            const osmSamplePts = [];
-            osmSegs.forEach(seg => {
-                for (let i = 0; i < seg.length; i += 2) {
-                    osmSamplePts.push(seg[i]);
-                }
-                osmSamplePts.push(seg[seg.length - 1]);
-            });
-
-            const merged = [...osmSegs];
-            fallbackBranches.forEach(branch => {
-                let currentGapChain = [];
-                for (let i = 0; i < branch.length - 1; i++) {
-                    const p1 = branch[i];
-                    const p2 = branch[i + 1];
-                    const midLat = (p1[0] + p2[0]) * 0.5;
-                    const midLng = (p1[1] + p2[1]) * 0.5;
-
-                    let covered = false;
-                    for (let j = 0; j < osmSamplePts.length; j++) {
-                        const pt = osmSamplePts[j];
-                        if (Math.hypot(pt[0] - midLat, pt[1] - midLng) < 0.22 ||
-                            (Math.hypot(pt[0] - p1[0], pt[1] - p1[1]) < 0.22 && Math.hypot(pt[0] - p2[0], pt[1] - p2[1]) < 0.22)) {
-                            covered = true;
-                            break;
-                        }
-                    }
-
-                    if (!covered) {
-                        if (currentGapChain.length === 0) currentGapChain.push(p1);
-                        currentGapChain.push(p2);
-                    } else if (currentGapChain.length > 1) {
-                        merged.push(currentGapChain);
-                        currentGapChain = [];
-                    }
-                }
-                if (currentGapChain.length > 1) {
-                    merged.push(currentGapChain);
-                }
-            });
-
-            osmTrackGeometries[lineId] = merged;
-        });
-    }
-
-    function ingestOverpassElements(elements, allowHighspeedProximity = true) {
-        if (!Array.isArray(elements)) return 0;
-
-        // 1. 构建多层级 Relation 名称向下传递映射
-        const relObjMap = new Map();
-        const relMergedNames = new Map();
-        elements.forEach(el => {
-            if (el.type === 'relation') {
-                relObjMap.set(el.id, el);
-                const rName = [
-                    el.tags?.name,
-                    el.tags?.['name:zh'],
-                    el.tags?.official_name,
-                    el.tags?.alt_name
-                ].filter(Boolean).join(' ');
-                if (rName) relMergedNames.set(el.id, rName);
-            }
-        });
-
-        for (let pass = 0; pass < 3; pass++) {
-            relObjMap.forEach((rel, relId) => {
-                const parentName = relMergedNames.get(relId) || '';
-                if (!parentName || !Array.isArray(rel.members)) return;
-                rel.members.forEach(m => {
-                    if (m.type === 'relation') {
-                        const childPrev = relMergedNames.get(m.ref) || '';
-                        if (!childPrev.includes(parentName)) {
-                            relMergedNames.set(m.ref, childPrev ? (childPrev + ' ' + parentName) : parentName);
-                        }
-                    }
-                });
-            });
-        }
-
-        const wayRelNames = new Map();
-        relObjMap.forEach((rel, relId) => {
-            const fullRelName = relMergedNames.get(relId) || '';
-            if (!fullRelName || !Array.isArray(rel.members)) return;
-            rel.members.forEach(m => {
-                if (m.type === 'way') {
-                    const prev = wayRelNames.get(m.ref) || '';
-                    if (!prev.includes(fullRelName)) {
-                        wayRelNames.set(m.ref, prev ? (prev + ' ' + fullRelName) : fullRelName);
-                    }
-                }
-            });
-        });
-
-        let addedCount = 0;
-        elements.forEach(el => {
-            if (el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) return;
-            if (loadedWayIds.has(el.id)) return;
-
-            // 客户端极速过滤车站货场/调车线/渡线与地铁轻轨
-            const railwayType = el.tags?.railway;
-            if (railwayType && railwayType !== 'rail') return;
-            const serviceType = el.tags?.service;
-            if (serviceType === 'yard' || serviceType === 'siding' || serviceType === 'crossover' || serviceType === 'spur') return;
-
-            const ownName = (el.tags?.name || el.tags?.['name:zh'] || el.tags?.official_name || el.tags?.['bridge:name'] || el.tags?.['tunnel:name'] || '').trim();
-            const relName = wayRelNames.get(el.id) || '';
-
-            // 排除与高铁并行的普速铁路（如宁芜铁路、既有京沪线等）
-            if (CONVENTIONAL_EXCLUDE_REGEX.test(ownName) && !/高速|客专|客运专线|城际|宁蓉|杭深|合宁|合武|汉宜|渝利|温福|福厦|厦深|甬台温|向莆|昌福|永莆|龙厦|衡柳/.test(relName)) return;
-            if (CONVENTIONAL_EXCLUDE_REGEX.test(relName) && !/高速|客专|客运专线|城际|宁蓉|杭深/.test(relName)) return;
-
-            const combinedName = [ownName, relName].filter(Boolean).join(' ');
-            const pts = el.geometry.map(g => [Number(g.lat.toFixed(5)), Number(g.lon.toFixed(5))]);
-            const mid = pts[Math.floor(pts.length / 2)];
-            const start = pts[0];
-            const end = pts[pts.length - 1];
-
-            let matchedLineIds = new Set();
-
-            // A. 通过关系名或轨道名直接匹配（保留全部真实弯道，不因弯道偏离直线而误删）
-            if (combinedName) {
-                LINE_MATCH_RULES.forEach(rule => {
-                    if (rule.regex.test(combinedName)) {
-                        if (isPointInLineEnvelope(mid[0], mid[1], rule.id, 0.22) ||
-                            isPointInLineEnvelope(start[0], start[1], rule.id, 0.18) ||
-                            isPointInLineEnvelope(end[0], end[1], rule.id, 0.18)) {
-                            matchedLineIds.add(rule.id);
-                        }
-                    }
-                });
-            }
-
-            // B. 对视野内具有 highspeed=yes 或独立桥隧名称的高铁正线轨道进行走廊归属匹配
-            if (matchedLineIds.size === 0 && allowHighspeedProximity) {
-                const isHighSpeed = el.tags?.highspeed === 'yes' || /^(200|250|300|350|380)$/.test(el.tags?.maxspeed || '');
-                const isMainHSRBridge = el.tags?.usage === 'main' && !CONVENTIONAL_EXCLUDE_REGEX.test(ownName) && (isHighSpeed || /特大桥|长江大桥|黄河特大桥|隧道|联络线/.test(combinedName));
-                if (isHighSpeed || isMainHSRBridge) {
-                    ALL_LINES.forEach(l => {
-                        if (!isPointInLineEnvelope(mid[0], mid[1], l.id, 0.12)) return;
-                        const dMid = distToLineCorridor(mid[0], mid[1], l.id);
-                        if (dMid < 0.045) {
-                            matchedLineIds.add(l.id);
-                        }
-                    });
-                }
-            }
-
-            // 南京大胜关长江大桥至南京南站区间：京沪高铁与合宁铁路共走廊，确保两线在 2009–2013 各年份均严丝合缝
-            if (mid[0] >= 31.915 && mid[0] <= 32.045 && mid[1] >= 118.52 && mid[1] <= 118.805) {
-                if (matchedLineIds.has('jinghu')) matchedLineIds.add('hening');
-                if (matchedLineIds.has('hening')) matchedLineIds.add('jinghu');
-            }
-
-            if (matchedLineIds.size > 0) {
-                matchedLineIds.forEach(lid => {
-                    if (!rawOSMTrackSegments[lid]) rawOSMTrackSegments[lid] = [];
-                    rawOSMTrackSegments[lid].push(pts);
-                });
-                loadedWayIds.add(el.id);
-                addedCount++;
-            }
-        });
-
-        return addedCount;
-    }
-
-    async function queryOverpassAPI(query, timeoutMs = 20000, preferredIdx = 0) {
-        const endpoints = [
-            'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-            'https://overpass-api.de/api/interpreter',
-            'https://overpass.kumi.systems/api/interpreter',
-            'https://overpass.private.coffee/api/interpreter'
-        ];
-        for (let attempt = 0; attempt < endpoints.length; attempt++) {
-            const ep = endpoints[(preferredIdx + attempt) % endpoints.length];
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), timeoutMs);
-            try {
-                const resp = await fetch(ep, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-                    body: 'data=' + encodeURIComponent(query),
-                    signal: controller.signal
-                });
-                clearTimeout(timer);
-                if (resp.ok) {
-                    return await resp.json();
-                }
-            } catch (e) {
-                clearTimeout(timer);
-            }
-        }
-        return null;
-    }
-
-    let viewportSyncTimer = null;
-    const syncedViewportKeys = new Set();
-
-    async function refineViewportTracksFromOverpass() {
-        if (!map || map.getZoom() < 8) return;
-        const b = map.getBounds();
-        const s = Math.max(18.0, b.getSouth() - 0.03).toFixed(3);
-        const w = Math.max(103.0, b.getWest() - 0.03).toFixed(3);
-        const n = Math.min(46.5, b.getNorth() + 0.03).toFixed(3);
-        const e = Math.min(127.5, b.getEast() + 0.03).toFixed(3);
-
-        // 防止视野跨度过大时扫描慢，限制单次视野宽高不超过 2.2 度
-        if ((Number(n) - Number(s)) > 2.2 || (Number(e) - Number(w)) > 2.6) return;
-
-        const cellKey = `${Math.round(b.getCenter().lat * 6)}_${Math.round(b.getCenter().lng * 6)}_${map.getZoom() >= 10 ? 'hi' : 'mid'}`;
-        if (syncedViewportKeys.has(cellKey)) return;
-        syncedViewportKeys.add(cellKey);
-
-        updateOSMProgress(90, "正在从 Overpass 校准当前视野铁轨矢量...", `正在秒级对齐当前视野 (${s},${w}) 真实铁轨...`);
-        // 不在 Overpass 端使用正则过滤 service，直接利用索引提取视野内 railway=rail 及其所属 route=railway 关系，速度提升 10 倍
-        const query = `[out:json][timeout:14];way["railway"="rail"](${s},${w},${n},${e})->.w;rel(bw.w)["route"="railway"]->.r0;rel(br.r0)["route"="railway"]->.r1;(.r0;.r1;);out body qt;.w out tags geom qt;`;
-        const data = await queryOverpassAPI(query, 13000, 1);
-        if (data && Array.isArray(data.elements)) {
-            const count = ingestOverpassElements(data.elements, true);
-            if (count > 0) {
-                rebuildMergedTrackGeometries();
-                await snapStationsToOSMTracksAsync();
-                renderMapLayers();
-            }
-        }
-        updateOSMProgress(100);
-    }
-
-    async function loadOSMTrackVectors(forceReload = false) {
-        const CACHE_KEY = 'HSR_OSM_Aligned_v200_Full2025';
-        rawOSMTrackSegments = {};
-        loadedWayIds.clear();
-        ALL_LINES.forEach(l => { rawOSMTrackSegments[l.id] = []; });
-
-        rebuildMergedTrackGeometries();
-        renderMapLayers();
-
-        if (!forceReload) {
-            updateOSMProgress(100, null, '已加载内置 OpenStreetMap 真实铁轨矢量与精准站址');
-            return;
-        }
-
-        if (false) {
-            updateOSMProgress(10, "正在读取 IndexedDB 缓存...", "检查本地持久化 OpenRailwayMap 铁轨矢量库...");
-            const cached = await getTrackCacheIDB(CACHE_KEY);
-            if (cached && cached._verifiedV50 && cached.rawSegments && cached.totalWays >= 300) {
-                rawOSMTrackSegments = cached.rawSegments;
-                rebuildMergedTrackGeometries();
-                updateOSMProgress(78, "已命中 IndexedDB 真实铁轨缓存...", `已恢复 ${cached.totalWays} 段真实 OSM 铁轨矢量...`);
-                await snapStationsToOSMTracksAsync((pct, msg) =>
-                    updateOSMProgress(pct, "正在从 Overpass 加载真实铁轨矢量...", msg)
-                );
-                updateOSMProgress(100);
-                renderMapLayers();
-                return;
-            }
-        }
-
-        // 纯 Relation 索引 -> way(r) 查询（无全表 way 扫描、无 route=train 干扰，1~2 秒极速返回）
-        const relationBatches = [
-            {
-                label: "京沪高铁、京津城际、沪宁、宁杭、沪杭、合宁、合蚌、仙宁",
-                regex: "^(京沪高速铁路|京沪高速线|京津联络线|津沪联络线|京津城际铁路|京津城际线|沪宁城际铁路|沪宁城际高速铁路|仙宁铁路|仙宁线|宁杭高速铁路|宁杭客运专线|宁杭高速线|沪杭高速铁路|沪杭客运专线|沪昆高速铁路|沪昆高速线|合宁铁路|合蚌客运专线|合蚌高速铁路)$"
-            },
-            {
-                label: "京广高铁全线 (京石/石武/武广)、广深港、广珠城际、胶济、石太、津秦",
-                regex: "^(京广高速铁路|京广高速线|武广高速铁路|武广客运专线|石武客运专线|京石客运专线|广深港高速铁路|广深港客运专线|广珠城际铁路|广珠城际线|胶济客运专线|胶济客专线|石太客运专线|石太客专线|津秦高速铁路|津秦客运专线)$"
-            },
-            {
-                label: "东南沿海 (杭甬/甬台温/温福/福厦/厦深/杭深)、宁蓉 (合武/汉宜/渝利)、龙厦、向莆、昌九",
-                regex: "^(杭甬高速铁路|杭甬客运专线|杭深铁路|杭深线|甬台温铁路|甬台温线|温福铁路|温福线|福厦铁路|福厦线|厦深铁路|厦深线|宁蓉铁路|宁蓉线|合武铁路|汉宜铁路|渝利铁路|龙厦铁路|龙厦线|向莆铁路|昌福铁路|昌福线|永莆铁路|永莆线|昌九城际铁路)$"
-            },
-            {
-                label: "郑西、西宝、哈大、长吉、盘营、成灌、广西沿海/柳南/衡柳、海南东环",
-                regex: "^(郑西高速铁路|郑西客运专线|西宝高速铁路|西宝客运专线|徐兰高速铁路|徐兰高速线|哈大高速铁路|哈大客运专线|京哈高速铁路|京哈高速线|沈大高速铁路|长吉城际铁路|长珲城际铁路|盘营客运专线|盘营高速铁路|成灌铁路|成灌快铁|衡柳铁路|衡柳线|柳南客运专线|柳南城际铁路|邕北高速铁路|邕北线|钦北高速铁路|钦防铁路|海南东环铁路|海南东环高速铁路|海南环岛高速铁路)$"
-            }
-        ];
-
-        let totalWaysAdded = 0;
-
-        for (let i = 0; i < relationBatches.length; i++) {
-            const batch = relationBatches[i];
-            const pct = 18 + Math.round(((i + 0.5) / relationBatches.length) * 58);
-            updateOSMProgress(pct, "正在从 Overpass 加载真实铁轨矢量...", `同步批次 (${i + 1}/${relationBatches.length})：${batch.label}...`);
-
-            const query = `[out:json][timeout:22];(rel["route"="railway"]["name"~"${batch.regex}"];rel["route"="railway"]["name:zh"~"${batch.regex}"];)->.r0;rel(r.r0)->.r1;rel(r.r1)->.r2;(.r0;.r1;.r2;)->.allrels;.allrels out body qt;way(r.allrels)->.w;.w out tags geom qt;`;
-            const data = await queryOverpassAPI(query, 20000, i);
-
-            if (data && Array.isArray(data.elements)) {
-                totalWaysAdded += ingestOverpassElements(data.elements, false);
-                rebuildMergedTrackGeometries();
-                await snapStationsToOSMTracksAsync();
-                renderMapLayers();
-            }
-        }
-
-        if (map && map.getZoom() >= 8) {
-            await refineViewportTracksFromOverpass();
-        }
-
-        if (totalWaysAdded >= 200) {
-            await setTrackCacheIDB(CACHE_KEY, {
-                _verifiedV50: true,
-                totalWays: totalWaysAdded,
-                rawSegments: rawOSMTrackSegments
-            });
-        }
-
-        await snapStationsToOSMTracksAsync((pct, msg) =>
-            updateOSMProgress(pct, "正在从 Overpass 加载真实铁轨矢量...", msg)
-        );
-
-        updateOSMProgress(100);
-        renderMapLayers();
-    }
-
-    function forceReSyncOSM() {
-        syncedViewportKeys.clear();
-        loadOSMTrackVectors(true);
-    }
-
-    // ============================================================================
-    // 6. 预置高密度 WGS-84 铁轨真实走向折线（全部 36 条线路，严格对齐底图真实铁轨）
-    // ============================================================================
-    // 预置全网 36 条高铁真实 OpenStreetMap 铁轨中心线矢量（Google Polyline 1e-5 精度 ≈ 1.1m，零偏差直出）
     const EMBEDDED_OSM_POLYLINES = {
         "jinghu": [
                 "kzhrFo`heUxKlQtZtTtCrDnB`FjZbjCxCvLtEdJzFfGrGvDj`Bdn@hNrEde@dKd|@rQbn@dKrMvCn_Ad[`mDldAvUlGvU~DlW|A~OApVsA~SgDbYgIhQaIfT{MxM}KpTyUhiEciFxXq_@ps@}eAvRu[~HiNxVih@nP{a@hsAqoDvIgT~L{WdSi_@`wBmtD~oBqwDzMoXvLwXhLk[bKe]pJu_@bKih@pb@}dCpKue@dKi_@jS{m@nkA{yCti@oaBhSkj@hn@a{ArwDqjItRu_@nwAujCdVmf@bdDuyHxvCihGdQs\\`Rk[du@weAfOwRpViXbOkNbhAe~@nQkPdTqUpVq[zTq]hgEwoHhYob@tYk^dOwO|S_Slm@_e@~cA{t@bWkTtXgYj{D{{E~eDayE~RiWdPgQbUyS`VoQdPeKv[_Pj]kMl[mIn[}EfvF_w@zhGsy@h~CwY`b@oBvUOj|H`EhZjAnaC~OpkAzI|UnCzUjEd]nIroE`bBxQ~Ff[dIbR|Dn[~EjoMdlB|aAdPje@fL`pF~lB~_@`Lb\\tGrl@|Htq@tErtGp\\rxAhI~hDt]db@tG`XfGteMpnDvYdJhYzKz_DprAh_GthBx_@jMdZrMzXzN`_CvtAfd@nW~UtLnc@lQfsC~`Afa@vLhKxBxbGhjAvc@rK`V~H~TvIhc@|Sde@hYpjDriC~Z|SrsD`}B||Ad_Aj\\~O|^tNhOxEf_Lf|Cn_@bN|pAhk@t]tN|[fLd[lIz\\`H~qGdhAh{JxbBra@bJdRlFjLnDv`@pOhyClxA`[jMfa@`MzgMl`Djh@xOfg@zRzpE`lBrxKfrEll@~TpaM|aE~TtGhUrFrpBpd@dh@pNze@pPl`Cr|@rZzJ|yGbnBfiA|\\jd@lPjoBd{@dPlGff@`On{Cju@ra@bH|]xDha@lCplB~GrYxAtUdClWxDvwHlaBha@xHnXvDtZ`DbuM~cAb^xAxb@Bld@iBr|Isp@df@kElUgDfRsDd]cJ|]sMt_@kRvPcKnnAiy@pg@w^rnB{rA|{@kh@hwAoy@tOwKvZoUbgB_bB~NyLzZiTxoCodBzzAm`A`_@eY~dB_xA|[iUxLsHr_@{RzkA}l@zzAqt@`f@iXfPoK`|FkaElt@qb@~gCewAra@aXliEgwCvaJigFdYgSzoGsfFtQuMb[wR|fEg}BfXkPpNkKdaJ_oHjn@cf@h^sTxX}M~ZoLlb@mLfe@aIv^kDzsGib@dW{CdlByZb]gDzQ_Ar^_@tdMmC~i@p@nzC|Gtk@bAfVBjYk@~SyAnToCzz@yNvKaCfSwCbZcClYw@nb@h@rPbAd\\nD|zEzz@|d@bG|_@tBfl@uCzg@{Gt^cHdR{FvKyEj^yP|M}Hvv@uh@jx@sk@vNiIne@_WrK}E~RyGvPwErQsDra@oFpsAgMn[wBbOg@~sEwEphAr@lN@fZo@`]}BdVoC~dBySjVuDjV_FhNyD~ZsK`JwDtUoLdVeOzUwQbJkI~OmOxa@kc@zZoYffA{|@`p@im@vSoPlaAmq@x[wRlMsGnSwIn_@wLtHmBjZmF`iAgOpZ}Fl[{IlRyGfUwKpb@_WpgAc|@nXwRhaE_aCdp@ab@rSaQxs@yq@bn@u^fqBscAxp@kZf|Dc}Ane@wNnOoD`LoBf^iEffDqT~sD{a@zlDyTvk@cG`iA{RtqAcTxUaCvhCuJtl@}@hd@zAlKv@d\\|Dbd@bJvkEpjAda@`IfxC~a@~_@vHh~Ata@loAtZdRtD~u@pJj\\jB|^l@z`FoCrd@Rt}AfIneCbOnvB`Vt_Hh~@`vAbO~Mf@bZV`c@}@rfOqbAf]oB`QShQB`o@jCjSpBtyAdSlj@pDftAfBzt@`@pp@aEzl@}JhmAmX`uA{Wnr@gIhaD_Xf\\}Ef\\kH~[oJpF{Bbr@y[tTsNjQuM`UqStg@gh@fcFkpFh^g\\|KyIvV{OvuBcpA`{@ca@ha@sNjx@{Q`zA_Srg@uIre@_Mfc@wOpIwDfm@q[v{EarCptA_w@nYiNvTqIr`@kLzgBo^fn@qPp`@cNrbAab@lp@eVlgIkcCnl@}Sb\\gOdkByhAv^}Opz@aZfSkGzu@qR|XwErWeChVuApe@WfT`@ld@vDxi@vIvn@zMb`@lJ~]xL`XvLvnCptAzMrE~g@bObR`Exe@tHjTbBxg@pA|bAyC`^cB`\\}B`xAsQpd@wGja@iJte@oOduAel@jh@{RfZkIfRiEloFsdAp`@gLtLkE~[iNpOgI|VyObb@k\\t^m^tjBcoB~iAkaAlwAghAngBqwAl_Aar@~|FwfD|r@i\\re@uOld@wKjj@gG|UqA`|@o@bdAsBriBVno@`@p|D|DrVhBfVrCp_@fIb]jJtx@n[hNlKbUrNlU~Qd_@|^hOxPjG~Id^`k@bLfT`Rxa@~Tzr@|GlXrMzl@dYtjAhJlYxVtm@dUh^|Y``@nTjVtp@`h@fr@~b@fm@d^jSpJtTxIpg@jNfL~BjLpBjZxClpN`p@~\\\\dU_@ba@qCzf@yHlmIuiBby@wP`h@oJtl@kGvOy@`]i@|TJ`QZzVpAff@rFr[vFjWnGdr@hTfhXzyIzh@dOti@pJjWrCn`Dd[|wArOh|Ere@|eIhw@xwDr_@~VvBbWlAzV\\nYMjTo@fZsBlaL}nAvh@eEjmh@_nDv`@kD|d@sF`jMu~Ab~@}Lli@aMncNwpEtnFciBpVgHfRcEfz@_MbSoBd{DoWny@sGj`Ng_AfwFk_AbrEww@zbE}_AbqH_fBx|KwfCfn@wI~YmBjfGc[|^yDzTeDdpAuT",
@@ -3682,13 +3079,13 @@
     }
 
     // ============================================================================
-    // 7. 地图渲染与交互控制函数
+    // 6. 地图渲染与交互控制函数
     // ============================================================================
-    function getZoomDisplayTier(z, forceAll) {
-        if (forceAll || z >= 9) return 3; // 全部车站圆点 + 全部常驻站名
-        if (z === 8) return 2;            // 全部车站圆点 + 枢纽站常驻站名
-        if (z === 7) return 1;            // 全部车站圆点 + 省会站常驻站名
-        return 0;                         // 初始全国全览 (z <= 6)：仅显示省会/直辖市代表车站
+    function getZoomDisplayTier(z) {
+        if (z >= 9) return 3; // 全部车站圆点 + 全部常驻站名
+        if (z === 8) return 2; // 全部车站圆点 + 枢纽站常驻站名
+        if (z === 7) return 1; // 全部车站圆点 + 省会站常驻站名
+        return 0;             // 初始全国全览 (z <= 6)：仅显示省会/直辖市代表车站
     }
 
     function renderMapLayers() {
@@ -3726,7 +3123,7 @@
 
         // 2. 计算当前年份各省会/直辖市的首选代表车站（初始化全国视野 z <= 6 时仅显示省会车站，清爽不重叠）
         const zoom = map.getZoom();
-        const tier = getZoomDisplayTier(zoom, alwaysShowLabels);
+        const tier = getZoomDisplayTier(zoom);
         lastZoomTier = tier;
 
         const activeStations = ALL_STATIONS.filter(st => st.year <= currentYear && st.lines.some(lid => activeLineIds.has(lid)));
@@ -4135,13 +3532,8 @@
         }
     }
 
-    function toggleAlwaysLabels(checked) {
-        alwaysShowLabels = checked;
-        renderMapLayers();
-    }
-
     // ============================================================================
-    // 8. 初始化地图与启动入口
+    // 7. 初始化地图与启动入口
     // ============================================================================
     function initMap() {
         map = L.map('map', {
@@ -4191,7 +3583,7 @@
         // 按缩放层级动态切换车站显示密度（z<=6 仅省会车站 -> z=7/8 全部车站圆点 -> z>=9 全部站名）
         map.on('zoomend', () => {
             if (isFlyingToStation) return;
-            const nextTier = getZoomDisplayTier(map.getZoom(), alwaysShowLabels);
+            const nextTier = getZoomDisplayTier(map.getZoom());
             if (nextTier !== lastZoomTier) {
                 const openName = focusedStationName;
                 renderMapLayers();
@@ -4201,8 +3593,11 @@
             }
         });
 
+        ALL_LINES.forEach(line => {
+            osmTrackGeometries[line.id] = getFallbackCorridorGeom(line.id);
+        });
         updateStatsAndSidebar();
-        loadOSMTrackVectors(false);
+        renderMapLayers();
     }
 
     window.addEventListener('DOMContentLoaded', initMap);
