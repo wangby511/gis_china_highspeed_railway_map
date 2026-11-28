@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="origin-when-cross-origin">
     <title>中国高速铁路 GIS 综合地理与历史演进系统 (2009–2025)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -333,6 +334,10 @@
                     <input type="checkbox" id="chkOrmSpeed" onchange="toggleOrmLayer('speed', this.checked)" class="rounded text-[#dc2626] focus:ring-0 w-3.5 h-3.5" />
                     <span>最高限速图层 (Speed)</span>
                 </label>
+                <div id="ormActiveLegend" class="hidden pt-1 text-[10.5px] text-slate-600 bg-slate-50 rounded-md px-2 py-1.5 border border-slate-200/80 leading-relaxed"></div>
+                <div id="ormFileProtocolNotice" class="hidden text-[10.5px] text-amber-700 bg-amber-50 rounded-md px-2 py-1.5 border border-amber-200 leading-snug">
+                    当前以本地 <code>file://</code> 协议打开，浏览器不发送 Referer 请求头，OpenRailwayMap 官方瓦片会被拒绝（403）。请通过 GitHub Pages 或本地 HTTP 服务访问以加载该瓦片。
+                </div>
             </div>
         </div>
     </main>
@@ -3103,10 +3108,11 @@
             const multiCoords = osmTrackGeometries[line.id] || getFallbackCorridorGeom(line.id);
             if (!multiCoords || multiCoords.length === 0) return;
 
+            const effectiveVecOpacity = activeOrmKey ? Math.min(trackOpacity, 0.18) : trackOpacity;
             const poly = L.polyline(multiCoords, {
                 color: line.isSpur ? '#f87171' : '#dc2626',
                 weight: line.isSpur ? 2.3 : 2.7,
-                opacity: trackOpacity,
+                opacity: effectiveVecOpacity,
                 dashArray: null,
                 smoothFactor: 0.2,
                 lineCap: 'round',
@@ -3509,27 +3515,62 @@
         }
     }
 
+    let activeOrmKey = null;
+
+    function syncVectorAndOrmOpacity() {
+        const vecOp = activeOrmKey ? Math.min(trackOpacity, 0.18) : trackOpacity;
+        if (hsrTrackLayerGroup) {
+            hsrTrackLayerGroup.eachLayer(layer => {
+                if (layer.setStyle) layer.setStyle({ opacity: vecOp });
+            });
+        }
+        if (ormLayers.tracks) ormLayers.tracks.setOpacity(1.0);
+        if (ormLayers.speed) ormLayers.speed.setOpacity(1.0);
+    }
+
     function onOpacityChange(val) {
         trackOpacity = Number(val) / 100;
         const lbl = document.getElementById('opacityValueLabel');
         if (lbl) lbl.textContent = `${val}%`;
-
-        if (hsrTrackLayerGroup) {
-            hsrTrackLayerGroup.eachLayer(layer => {
-                if (layer.setStyle) layer.setStyle({ opacity: trackOpacity });
-            });
-        }
-        if (ormLayers.tracks) ormLayers.tracks.setOpacity(trackOpacity);
-        if (ormLayers.speed) ormLayers.speed.setOpacity(trackOpacity);
+        syncVectorAndOrmOpacity();
     }
 
     function toggleOrmLayer(key, checked) {
         if (!map || !ormLayers[key]) return;
+        const otherKey = key === 'tracks' ? 'speed' : 'tracks';
+        const otherChk = document.getElementById(otherKey === 'tracks' ? 'chkOrmTracks' : 'chkOrmSpeed');
+        const legendEl = document.getElementById('ormActiveLegend');
+        const fileNoticeEl = document.getElementById('ormFileProtocolNotice');
+
         if (checked) {
-            map.addLayer(ormLayers[key]);
+            if (otherChk) otherChk.checked = false;
+            if (ormLayers[otherKey] && map.hasLayer(ormLayers[otherKey])) {
+                map.removeLayer(ormLayers[otherKey]);
+            }
+            activeOrmKey = key;
+            if (!map.hasLayer(ormLayers[key])) {
+                map.addLayer(ormLayers[key]);
+            }
+            if (legendEl) {
+                legendEl.classList.remove('hidden');
+                if (key === 'tracks') {
+                    legendEl.innerHTML = `<div class="font-semibold text-slate-700 mb-1">铁轨基础设施图例 (Standard)</div><div class="flex flex-wrap gap-x-2.5 gap-y-1"><span><i class="inline-block w-2.5 h-1 rounded align-middle mr-1" style="background:#b500d0"></i>高铁正线</span><span><i class="inline-block w-2.5 h-1 rounded align-middle mr-1" style="background:#e65100"></i>普速干线</span><span><i class="inline-block w-2.5 h-1 rounded align-middle mr-1" style="background:#9e9d24"></i>支线/站场</span></div>`;
+                } else {
+                    legendEl.innerHTML = `<div class="font-semibold text-slate-700 mb-1">最高限速图例 (Maxspeed)</div><div class="flex flex-wrap gap-x-2 gap-y-1"><span><i class="inline-block w-2.5 h-1 rounded align-middle mr-1" style="background:#b500d0"></i>350</span><span><i class="inline-block w-2.5 h-1 rounded align-middle mr-1" style="background:#e53935"></i>300</span><span><i class="inline-block w-2.5 h-1 rounded align-middle mr-1" style="background:#fb8c00"></i>250</span><span><i class="inline-block w-2.5 h-1 rounded align-middle mr-1" style="background:#fdd835"></i>200</span><span><i class="inline-block w-2.5 h-1 rounded align-middle mr-1" style="background:#43a047"></i>≤160 km/h</span></div>`;
+                }
+            }
+            if (fileNoticeEl) {
+                fileNoticeEl.classList.toggle('hidden', window.location.protocol !== 'file:');
+            }
         } else {
-            map.removeLayer(ormLayers[key]);
+            if (map.hasLayer(ormLayers[key])) {
+                map.removeLayer(ormLayers[key]);
+            }
+            activeOrmKey = null;
+            if (legendEl) legendEl.classList.add('hidden');
+            if (fileNoticeEl) fileNoticeEl.classList.add('hidden');
         }
+        syncVectorAndOrmOpacity();
     }
 
     // ============================================================================
@@ -3547,6 +3588,11 @@
 
         L.control.zoom({ position: 'bottomleft' }).addTo(map);
 
+        // 独立高层级瓦片窗格：置于矢量红线 (overlayPane=400) 之上、车站圆点与站名 (600+) 之下，确保切换瓦片立竿见影且不挡点击
+        const ormPane = map.createPane('ormPane');
+        ormPane.style.zIndex = '450';
+        ormPane.style.pointerEvents = 'none';
+
         // 免 Key 稳定瓦片底图：严格设置 maxNativeZoom 与 maxZoom 防止超出数据源层级出现无数据灰图
         baseLayers.topo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
             maxNativeZoom: BASE_MAX_ZOOM.topo,
@@ -3560,20 +3606,20 @@
             attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
         });
 
-        // OpenRailwayMap 轨道与限速瓦片图层
-        ormLayers.tracks = L.tileLayer('https://{s}.tile.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
-            subdomains: ['a', 'b', 'c'],
+        // OpenRailwayMap 官方栅格瓦片域名为 tiles.openrailwaymap.org（复数 tiles，无 a/b/c 子域名）
+        ormLayers.tracks = L.tileLayer('https://tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png', {
+            pane: 'ormPane',
             maxNativeZoom: 17,
             maxZoom: 17,
-            opacity: trackOpacity,
+            opacity: 1.0,
             attribution: 'Map data &copy; OpenStreetMap contributors, Style: OpenRailwayMap'
         });
 
-        ormLayers.speed = L.tileLayer('https://{s}.tile.openrailwaymap.org/maxspeed/{z}/{x}/{y}.png', {
-            subdomains: ['a', 'b', 'c'],
+        ormLayers.speed = L.tileLayer('https://tiles.openrailwaymap.org/maxspeed/{z}/{x}/{y}.png', {
+            pane: 'ormPane',
             maxNativeZoom: 17,
             maxZoom: 17,
-            opacity: trackOpacity,
+            opacity: 1.0,
             attribution: 'Map data &copy; OpenStreetMap contributors, Style: OpenRailwayMap'
         });
 
