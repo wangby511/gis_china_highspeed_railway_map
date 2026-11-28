@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <script src="./train_timetables.js"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap');
 
@@ -110,7 +111,7 @@
             border-top-color: #dc2626;
         }
 
-        /* 车站详情弹窗样式 */
+        /* 车站与列车详情弹窗样式 */
         .leaflet-popup-content-wrapper {
             border-radius: 12px !important;
             padding: 0 !important;
@@ -119,7 +120,48 @@
         }
         .leaflet-popup-content {
             margin: 0 !important;
-            width: 270px !important;
+            width: 286px !important;
+        }
+        .leaflet-container a.leaflet-popup-close-button {
+            color: #94a3b8 !important;
+            top: 5px !important;
+            right: 5px !important;
+            width: 22px !important;
+            height: 22px !important;
+            font-size: 16px !important;
+            line-height: 20px !important;
+        }
+        .leaflet-container a.leaflet-popup-close-button:hover {
+            color: #ffffff !important;
+        }
+
+        /* 左侧面板平滑缩回/展开动画样式 */
+        .left-sidebar-panel {
+            width: 350px;
+            min-width: 350px;
+            transition: width 0.24s cubic-bezier(0.4, 0, 0.2, 1),
+                        min-width 0.24s cubic-bezier(0.4, 0, 0.2, 1),
+                        opacity 0.18s ease;
+        }
+        .left-sidebar-panel.sidebar-collapsed {
+            width: 0 !important;
+            min-width: 0 !important;
+            border-right-width: 0 !important;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .sidebar-edge-toggle {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(203, 213, 225, 0.95);
+            border-left: none;
+            box-shadow: 3px 0 12px rgba(15, 23, 42, 0.12);
+            transition: background 0.15s ease, color 0.15s ease, padding 0.15s ease;
+        }
+        .sidebar-edge-toggle:hover {
+            background: #fef2f2;
+            color: #dc2626;
+            border-color: #fca5a5;
         }
 
         /* 红色滑块样式 */
@@ -144,7 +186,7 @@
             box-shadow: 0 1px 4px rgba(220, 38, 38, 0.45);
         }
 
-        /* 选中车站时的 Google Earth 风格定位脉冲光圈 */
+        /* 选中车站时的平滑定位脉冲光圈 */
         @keyframes stationPulseRing {
             0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.65), 0 2px 6px rgba(0, 0, 0, 0.3); }
             70% { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0), 0 2px 6px rgba(0, 0, 0, 0.3); }
@@ -154,31 +196,161 @@
             animation: stationPulseRing 1.6s ease-out infinite;
             transform: scale(1.28);
         }
+
+        /* 实时列车方向三角标号与悬浮信息牌 */
+        .live-train-wrapper {
+            position: relative;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            filter: drop-shadow(0 2px 5px rgba(15, 23, 42, 0.35));
+        }
+        .live-train-arrow-svg {
+            width: 28px;
+            height: 28px;
+            transform-origin: 50% 50%;
+            transition: transform 0.85s linear;
+        }
+        .live-train-wrapper:hover .live-train-arrow-svg {
+            filter: drop-shadow(0 0 6px rgba(220, 38, 38, 0.7));
+        }
+        .live-train-callout {
+            position: absolute;
+            bottom: 32px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.97);
+            border: 1px solid rgba(51, 65, 85, 0.42);
+            border-radius: 6px;
+            padding: 4px 8px;
+            white-space: nowrap;
+            box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
+            pointer-events: auto;
+            cursor: pointer;
+            font-variant-numeric: tabular-nums;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .live-train-callout:hover {
+            border-color: #dc2626;
+            box-shadow: 0 6px 16px rgba(220, 38, 38, 0.25);
+        }
+        .live-train-callout::after {
+            content: '';
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            border-width: 5px;
+            border-style: solid;
+            border-color: rgba(51, 65, 85, 0.42) transparent transparent transparent;
+        }
+
+        /* 右下角实时北京时间胶囊与可展开时间控制器 */
+        .clock-pill {
+            background: rgba(20, 25, 35, 0.92);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+            font-variant-numeric: tabular-nums;
+            transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+        }
+        .clock-pill:hover {
+            background: rgba(28, 35, 49, 0.97);
+            border-color: rgba(255, 255, 255, 0.26);
+        }
+        .time-control-panel {
+            background: rgba(28, 35, 49, 0.96);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+            font-variant-numeric: tabular-nums;
+        }
+        .time-step-btn {
+            color: #cbd5e1;
+            font-size: 11px;
+            line-height: 1;
+            padding: 4px 8px;
+            border-radius: 4px;
+            transition: color 0.12s ease, background 0.12s ease;
+        }
+        .time-step-btn:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.12);
+        }
+        /* 全天 24 小时昼夜渐变进度滑块 */
+        .day-progress-track {
+            position: relative;
+            height: 26px;
+            border-radius: 6px;
+            background: linear-gradient(90deg,
+                #0b1320 0%,
+                #0f2438 20%,
+                #256682 30%,
+                #31829e 50%,
+                #256682 72%,
+                #0f2438 82%,
+                #0b1320 100%
+            );
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            display: flex;
+            align-items: center;
+            padding: 0 6px;
+        }
+        input[type=range].day-progress-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            background: rgba(147, 197, 253, 0.45);
+            border-radius: 999px;
+            outline: none;
+            position: relative;
+            z-index: 2;
+        }
+        input[type=range].day-progress-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #93c5fd;
+            cursor: pointer;
+            border: 2px solid #eff6ff;
+            box-shadow: 0 0 8px rgba(147, 197, 253, 0.75);
+        }
     </style>
 </head>
 <body class="flex h-screen w-screen overflow-hidden bg-slate-50 select-none">
 
-    <!-- 左侧浅白色主题导航栏 -->
-    <aside class="w-[350px] min-w-[350px] h-full bg-white border-r border-slate-200 flex flex-col z-20 shadow-sm">
+    <!-- 左侧浅白色主题导航栏（支持一键缩回/展开） -->
+    <aside id="leftSidebar" class="left-sidebar-panel h-full bg-white border-r border-slate-200 flex flex-col z-20 shadow-sm overflow-hidden">
         <!-- 顶部深海蓝 Header -->
-        <div class="bg-[#0f172a] text-white px-4 py-3.5 flex items-center justify-between shrink-0">
-            <div class="flex items-center gap-3">
+        <div class="bg-[#0f172a] text-white px-3.5 py-3.5 flex items-center justify-between shrink-0 min-w-[350px]">
+            <div class="flex items-center gap-2.5 min-w-0">
                 <div class="w-9 h-9 rounded-lg bg-[#dc2626] flex items-center justify-center text-white shadow-sm shrink-0">
                     <i class="fa-solid fa-train-subway text-lg"></i>
                 </div>
-                <div>
-                    <h1 class="text-[15px] font-bold tracking-tight leading-snug">中国高速铁路历史演进</h1>
-                    <p class="text-[11px] text-slate-400">GIS 综合地理与线路系统 (2009–2026)</p>
+                <div class="min-w-0">
+                    <h1 class="text-[14.5px] font-bold tracking-tight leading-snug truncate">中国高速铁路历史演进</h1>
+                    <p class="text-[10.5px] text-slate-400 truncate">GIS 综合地理与线路系统 (2009–2026)</p>
                 </div>
             </div>
-            <button onclick="resetFullView()" title="重置全国视野" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-md border border-slate-700 transition flex items-center gap-1">
-                <i class="fa-solid fa-expand text-[10px]"></i>
-                <span>全览</span>
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button onclick="resetFullView()" title="重置全国视野" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1.5 rounded-md border border-slate-700 transition flex items-center gap-1">
+                    <i class="fa-solid fa-expand text-[10px]"></i>
+                    <span>全览</span>
+                </button>
+                <button onclick="toggleLeftSidebar(false)" title="收起左侧面板，专注浏览地图" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1.5 rounded-md border border-slate-700 transition flex items-center justify-center">
+                    <i class="fa-solid fa-angles-left text-[11px]"></i>
+                </button>
+            </div>
         </div>
 
         <!-- 三列核心指标栏 -->
-        <div class="grid grid-cols-3 divide-x divide-slate-200 border-b border-slate-200 bg-white shrink-0">
+        <div class="grid grid-cols-3 divide-x divide-slate-200 border-b border-slate-200 bg-white shrink-0 min-w-[350px]">
             <div class="py-2.5 px-2 text-center">
                 <div class="text-[11px] text-slate-400 font-medium">已开通线路</div>
                 <div id="statLinesCount" class="text-[14px] font-bold text-slate-800 mt-0.5">248 条</div>
@@ -194,7 +366,7 @@
         </div>
 
         <!-- 年份选择器 (2009 - 2026) -->
-        <div class="px-3.5 py-2.5 bg-slate-50/70 border-b border-slate-200 shrink-0">
+        <div class="px-3.5 py-2.5 bg-slate-50/70 border-b border-slate-200 shrink-0 min-w-[350px]">
             <div class="flex items-center justify-between mb-1.5">
                 <span class="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5">
                     <i class="fa-regular fa-calendar-check text-[#dc2626]"></i>
@@ -228,14 +400,14 @@
         </div>
 
         <!-- 搜索框 -->
-        <div class="p-3 bg-white border-b border-slate-200 shrink-0">
+        <div class="p-3 bg-white border-b border-slate-200 shrink-0 min-w-[350px]">
             <div class="relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
                 <input
                     id="stationSearchInput"
                     type="text"
                     oninput="handleSearchInput(this.value)"
-                    placeholder="搜索车站名称、省份或线路 (如: 南京南、镇江)..."
+                    placeholder="搜索车站、省份、线路或车次 (如: 南京南、G1)..."
                     class="w-full pl-8 pr-7 py-1.5 bg-slate-100/90 border border-slate-200/90 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#dc2626] transition"
                 />
                 <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">
@@ -244,26 +416,50 @@
             </div>
         </div>
 
-        <!-- 双 Tab 切换栏：按省份分类 / 按线路分类 -->
-        <div class="grid grid-cols-2 border-b border-slate-200 bg-slate-50 shrink-0">
-            <button id="tabBtnProvince" onclick="switchTab('province')" class="py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 border-[#dc2626] text-[#dc2626] bg-white transition">
+        <!-- 三 Tab 切换栏：按省份分类 / 按线路分类 / 车次信息 -->
+        <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50 shrink-0 min-w-[350px]">
+            <button id="tabBtnProvince" onclick="switchTab('province')" class="py-2.5 text-[11.5px] font-bold flex items-center justify-center gap-1 border-b-2 border-[#dc2626] text-[#dc2626] bg-white transition">
                 <i class="fa-solid fa-map-location-dot"></i>
                 <span>按省份分类</span>
             </button>
-            <button id="tabBtnLine" onclick="switchTab('line')" class="py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+            <button id="tabBtnLine" onclick="switchTab('line')" class="py-2.5 text-[11.5px] font-semibold flex items-center justify-center gap-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
                 <i class="fa-solid fa-route"></i>
                 <span>按线路分类</span>
+            </button>
+            <button id="tabBtnTrain" onclick="switchTab('train')" class="py-2.5 text-[11.5px] font-semibold flex items-center justify-center gap-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition">
+                <i class="fa-solid fa-train"></i>
+                <span>车次信息</span>
             </button>
         </div>
 
         <!-- 列表滚动容器 -->
-        <div id="sidebarListContainer" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5 bg-slate-50/50">
+        <div id="sidebarListContainer" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2.5 bg-slate-50/50 min-w-[350px]">
         </div>
     </aside>
 
     <!-- 右侧主地图容器 -->
     <main class="flex-1 h-full relative">
         <div id="map" class="w-full h-full z-10"></div>
+
+        <!-- 左侧信息栏缩回/展开侧边拉手按钮 -->
+        <button
+            id="sidebarEdgeToggleBtn"
+            onclick="toggleLeftSidebar()"
+            title="收起左侧信息栏，专心浏览地图"
+            class="sidebar-edge-toggle absolute left-0 top-1/2 -translate-y-1/2 z-30 py-3.5 px-1.5 rounded-r-lg text-slate-600 flex flex-col items-center justify-center gap-1 cursor-pointer select-none"
+        >
+            <i id="sidebarEdgeToggleIcon" class="fa-solid fa-chevron-left text-xs"></i>
+            <span id="sidebarEdgeToggleLabel" class="hidden text-[11px] font-semibold leading-tight" style="writing-mode: vertical-rl;">展开栏</span>
+        </button>
+
+        <!-- 地图顶部居中轻提示横幅（用于提示车次不在运行时刻等状态） -->
+        <div id="mapNoticeToast" class="hidden absolute top-4 left-1/2 -translate-x-1/2 z-40 max-w-md bg-slate-900/95 text-white px-4 py-2.5 rounded-xl shadow-xl border border-slate-700/80 backdrop-blur-md flex items-center gap-2.5 text-xs transition-all">
+            <i class="fa-solid fa-circle-info text-amber-400 text-sm shrink-0"></i>
+            <span id="mapNoticeToastText" class="leading-relaxed">提示信息</span>
+            <button onclick="hideMapNotice()" class="text-slate-400 hover:text-white ml-1 shrink-0">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
 
         <!-- 右上角浅白浮动图层控制面板 -->
         <div class="absolute top-4 right-4 z-20 w-[265px] bg-white/95 backdrop-blur-md rounded-xl shadow-lg border border-slate-200/90 p-3.5 space-y-3.5">
@@ -339,6 +535,147 @@
                 <div id="ormFileProtocolNotice" class="hidden text-[10.5px] text-amber-700 bg-amber-50 rounded-md px-2 py-1.5 border border-amber-200 leading-snug">
                     当前以本地 <code>file://</code> 协议打开，浏览器不发送 Referer 请求头，OpenRailwayMap 官方瓦片会被拒绝（403）。请通过 GitHub Pages 或本地 HTTP 服务访问以加载该瓦片。
                 </div>
+            </div>
+
+            <!-- 实时列车运行追踪控制 -->
+            <div class="pt-2 border-t border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between text-xs font-bold text-slate-700">
+                    <span class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-location-arrow text-[#dc2626]"></i>
+                        <span>高铁实时追踪运行图</span>
+                    </span>
+                    <span id="liveTrainCountBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-50 text-[#dc2626] border border-red-200">0 列显示</span>
+                </div>
+                <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer hover:text-slate-900">
+                    <input type="checkbox" id="chkLiveTrains" checked onchange="toggleLiveTrainLayer(this.checked)" class="rounded text-[#dc2626] focus:ring-0 w-3.5 h-3.5" />
+                    <span>显示列车位置标号与信息牌</span>
+                </label>
+                <div id="liveTrainQuickStatus" class="text-[10.5px] text-slate-600 bg-slate-50 rounded-md px-2 py-1.5 border border-slate-200/80 leading-snug">
+                    载入列车运行状态...
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="jumpAndFocusG1Demo()" class="py-1 px-2 text-[11px] font-semibold rounded-md bg-[#dc2626] hover:bg-red-700 text-white transition flex items-center justify-center gap-1">
+                        <i class="fa-solid fa-crosshairs text-[10px]"></i>
+                        <span>追踪 G1 列车</span>
+                    </button>
+                    <button onclick="toggleTimeControlPanel(true)" class="py-1 px-2 text-[11px] font-semibold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition flex items-center justify-center gap-1">
+                        <i class="fa-regular fa-clock text-[10px]"></i>
+                        <span>调节时间</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 可展开日期/时间精确控制器 (右下角时间胶囊上方弹出) -->
+        <div id="timeControlPanel" class="time-control-panel hidden absolute bottom-[82px] right-4 z-30 w-[416px] rounded-xl p-4 text-white select-none">
+            <div class="flex items-center justify-between text-[11px] text-slate-300 mb-2.5 pb-2 border-b border-slate-700/70">
+                <div class="flex items-center gap-1.5">
+                    <span id="timeModeDot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+                    <span id="timeModeLabel" class="font-semibold text-slate-200">北京时间 (UTC+8) · 实时同步</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="btnFollowG1" onclick="toggleFollowTrain('G1')" class="text-[10.5px] px-2 py-0.5 rounded bg-slate-700/80 hover:bg-slate-600 text-slate-200 border border-slate-600 transition">
+                        视角跟随: 关
+                    </button>
+                    <button onclick="toggleTimeControlPanel(false)" title="收起时间面板" class="text-slate-400 hover:text-white px-1">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 核心三栏：左 YYYY-MM-DD | 中 回到实时 & 暂停 | 右 HH:MM:SS -->
+            <div class="flex items-center justify-between px-1 py-1">
+                <!-- 日期调节组 -->
+                <div class="flex items-center gap-1">
+                    <div class="flex flex-col items-center">
+                        <button onclick="stepBeijingTime('year', 1)" class="time-step-btn"><i class="fa-solid fa-caret-up"></i></button>
+                        <span id="tcYearVal" class="text-[23px] font-bold tracking-tight leading-tight">2026</span>
+                        <button onclick="stepBeijingTime('year', -1)" class="time-step-btn"><i class="fa-solid fa-caret-down"></i></button>
+                    </div>
+                    <span class="text-[22px] font-bold text-slate-400 -mt-0.5">-</span>
+                    <div class="flex flex-col items-center">
+                        <button onclick="stepBeijingTime('month', 1)" class="time-step-btn"><i class="fa-solid fa-caret-up"></i></button>
+                        <span id="tcMonthVal" class="text-[23px] font-bold tracking-tight leading-tight">11</span>
+                        <button onclick="stepBeijingTime('month', -1)" class="time-step-btn"><i class="fa-solid fa-caret-down"></i></button>
+                    </div>
+                    <span class="text-[22px] font-bold text-slate-400 -mt-0.5">-</span>
+                    <div class="flex flex-col items-center">
+                        <button onclick="stepBeijingTime('day', 1)" class="time-step-btn"><i class="fa-solid fa-caret-up"></i></button>
+                        <span id="tcDayVal" class="text-[23px] font-bold tracking-tight leading-tight">29</span>
+                        <button onclick="stepBeijingTime('day', -1)" class="time-step-btn"><i class="fa-solid fa-caret-down"></i></button>
+                    </div>
+                </div>
+
+                <!-- 中央控制键：回到当前实时北京时间 + 暂停/继续秒针 -->
+                <div class="flex flex-col items-center gap-2.5 px-2">
+                    <button onclick="resetToBeijingRealTime()" title="回到当前实时北京时间 (UTC+8)" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-200 hover:text-white hover:bg-slate-700/80 transition">
+                        <i class="fa-solid fa-clock-rotate-left text-[15px]"></i>
+                    </button>
+                    <button id="btnClockPlayPause" onclick="toggleClockPlayPause()" title="暂停 / 继续走表" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-200 hover:text-white hover:bg-slate-700/80 transition">
+                        <i id="iconClockPlayPause" class="fa-solid fa-pause text-[15px]"></i>
+                    </button>
+                </div>
+
+                <!-- 时间调节组 -->
+                <div class="flex items-center gap-1">
+                    <div class="flex flex-col items-center">
+                        <button onclick="stepBeijingTime('hour', 1)" class="time-step-btn"><i class="fa-solid fa-caret-up"></i></button>
+                        <span id="tcHourVal" class="text-[23px] font-bold tracking-tight leading-tight">09</span>
+                        <button onclick="stepBeijingTime('hour', -1)" class="time-step-btn"><i class="fa-solid fa-caret-down"></i></button>
+                    </div>
+                    <span class="text-[22px] font-bold text-slate-400 -mt-0.5">:</span>
+                    <div class="flex flex-col items-center">
+                        <button onclick="stepBeijingTime('minute', 1)" class="time-step-btn"><i class="fa-solid fa-caret-up"></i></button>
+                        <span id="tcMinVal" class="text-[23px] font-bold tracking-tight leading-tight">00</span>
+                        <button onclick="stepBeijingTime('minute', -1)" class="time-step-btn"><i class="fa-solid fa-caret-down"></i></button>
+                    </div>
+                    <span class="text-[22px] font-bold text-slate-400 -mt-0.5">:</span>
+                    <div class="flex flex-col items-center">
+                        <button onclick="stepBeijingTime('second', 1)" class="time-step-btn"><i class="fa-solid fa-caret-up"></i></button>
+                        <span id="tcSecVal" class="text-[23px] font-bold tracking-tight leading-tight">00</span>
+                        <button onclick="stepBeijingTime('second', -1)" class="time-step-btn"><i class="fa-solid fa-caret-down"></i></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 全天 24 小时进度滑块 (标出 G1 显示窗口 06:20–11:34) -->
+            <div class="mt-3">
+                <div class="day-progress-track" title="拖动快速切换全天任意时刻（秒针持续走动）">
+                    <!-- G1 显示时段高亮色带 (06:20=26.39% ~ 11:34=48.19%) -->
+                    <div class="absolute top-0 bottom-0 rounded-xs pointer-events-none" style="left: 26.39%; width: 21.80%; background: rgba(239, 68, 68, 0.28); border-left: 1px solid rgba(248, 113, 113, 0.65); border-right: 1px solid rgba(248, 113, 113, 0.65);"></div>
+                    <input
+                        id="dayTimeSlider"
+                        type="range"
+                        min="0"
+                        max="86399"
+                        value="32400"
+                        oninput="onDaySliderInput(this.value)"
+                        class="day-progress-slider"
+                    />
+                </div>
+                <div class="flex items-center justify-between text-[10.5px] text-slate-400 mt-1.5 px-0.5">
+                    <span id="timeSubHint">红色色带：G1 显示时段 06:20–11:34 (运行 06:30–11:24)</span>
+                    <span id="timeRateReadout" class="text-sky-300 font-medium">1s/s 实时走表</span>
+                </div>
+            </div>
+
+            <!-- G1 三种状态与关键时刻快捷跳转栏 -->
+            <div class="mt-2.5 pt-2 border-t border-slate-700/70 flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                <span class="text-slate-400 mr-0.5">G1 快捷时刻:</span>
+                <button onclick="jumpToTimeOfDay('06:25:00', true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/80 text-slate-200 border border-slate-700 transition">06:25 待发车</button>
+                <button onclick="jumpToTimeOfDay('06:31:00', true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-red-600/80 text-slate-200 border border-slate-700 transition">06:31 始发出站</button>
+                <button onclick="jumpToTimeOfDay('09:15:00', true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-red-600/80 text-slate-200 border border-slate-700 transition">09:15 运行中</button>
+                <button onclick="jumpToTimeOfDay('10:14:00', true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-red-600/80 text-slate-200 border border-slate-700 transition">10:14 停南京南</button>
+                <button onclick="jumpToTimeOfDay('11:28:00', true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-emerald-600/80 text-slate-200 border border-slate-700 transition">11:28 已到达</button>
+            </div>
+        </div>
+
+        <!-- 右下角常驻北京时间胶囊按钮 -->
+        <div id="beijingClockPill" onclick="toggleTimeControlPanel()" title="点击展开/收起时间控制器（北京时间 UTC+8）" class="clock-pill absolute bottom-6 right-4 z-30 px-5 py-2 rounded-[22px] text-center cursor-pointer select-none min-w-[138px]">
+            <div id="pillTimeText" class="text-[20px] font-bold text-white tracking-wider leading-snug">00:00:00</div>
+            <div class="flex items-center justify-center gap-1.5 text-[12px] text-slate-300 leading-tight mt-0.5">
+                <span id="pillModeDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+                <span id="pillDateText">2026-11-29</span>
             </div>
         </div>
     </main>
@@ -2376,8 +2713,7 @@
     // ============================================================================
     const EMBEDDED_OSM_POLYLINES = {
         "jinghu": [
-                "kzhrFo`heUxKlQtZtTtCrDnB`FjZbjCxCvLtEdJzFfGrGvDj`Bdn@hNrEde@dKd|@rQbn@dKrMvCn_Ad[`mDldAvUlGvU~DlW|A~OApVsA~SgDbYgIhQaIfT{MxM}KpTyUhiEciFxXq_@ps@}eAvRu[~HiNxVih@nP{a@hsAqoDvIgT~L{WdSi_@`wBmtD~oBqwDzMoXvLwXhLk[bKe]pJu_@bKih@pb@}dCpKue@dKi_@jS{m@nkA{yCti@oaBhSkj@hn@a{ArwDqjItRu_@nwAujCdVmf@bdDuyHxvCihGdQs\\`Rk[du@weAfOwRpViXbOkNbhAe~@nQkPdTqUpVq[zTq]hgEwoHhYob@tYk^dOwO|S_Slm@_e@~cA{t@bWkTtXgYj{D{{E~eDayE~RiWdPgQbUyS`VoQdPeKv[_Pj]kMl[mIn[}EfvF_w@zhGsy@h~CwY`b@oBvUOj|H`EhZjAnaC~OpkAzI|UnCzUjEd]nIroE`bBxQ~Ff[dIbR|Dn[~EjoMdlB|aAdPje@fL`pF~lB~_@`Lb\\tGrl@|Htq@tErtGp\\rxAhI~hDt]db@tG`XfGteMpnDvYdJhYzKz_DprAh_GthBx_@jMdZrMzXzN`_CvtAfd@nW~UtLnc@lQfsC~`Afa@vLhKxBxbGhjAvc@rK`V~H~TvIhc@|Sde@hYpjDriC~Z|SrsD`}B||Ad_Aj\\~O|^tNhOxEf_Lf|Cn_@bN|pAhk@t]tN|[fLd[lIz\\`H~qGdhAh{JxbBra@bJdRlFjLnDv`@pOhyClxA`[jMfa@`MzgMl`Djh@xOfg@zRzpE`lBrxKfrEll@~TpaM|aE~TtGhUrFrpBpd@dh@pNze@pPl`Cr|@rZzJ|yGbnBfiA|\\jd@lPjoBd{@dPlGff@`On{Cju@ra@bH|]xDha@lCplB~GrYxAtUdClWxDvwHlaBha@xHnXvDtZ`DbuM~cAb^xAxb@Bld@iBr|Isp@df@kElUgDfRsDd]cJ|]sMt_@kRvPcKnnAiy@pg@w^rnB{rA|{@kh@hwAoy@tOwKvZoUbgB_bB~NyLzZiTxoCodBzzAm`A`_@eY~dB_xA|[iUxLsHr_@{RzkA}l@zzAqt@`f@iXfPoK`|FkaElt@qb@~gCewAra@aXliEgwCvaJigFdYgSzoGsfFtQuMb[wR|fEg}BfXkPpNkKdaJ_oHjn@cf@h^sTxX}M~ZoLlb@mLfe@aIv^kDzsGib@dW{CdlByZb]gDzQ_Ar^_@tdMmC~i@p@nzC|Gtk@bAfVBjYk@~SyAnToCzz@yNvKaCfSwCbZcClYw@nb@h@rPbAd\\nD|zEzz@|d@bG|_@tBfl@uCzg@{Gt^cHdR{FvKyEj^yP|M}Hvv@uh@jx@sk@vNiIne@_WrK}E~RyGvPwErQsDra@oFpsAgMn[wBbOg@~sEwEphAr@lN@fZo@`]}BdVoC~dBySjVuDjV_FhNyD~ZsK`JwDtUoLdVeOzUwQbJkI~OmOxa@kc@zZoYffA{|@`p@im@vSoPlaAmq@x[wRlMsGnSwIn_@wLtHmBjZmF`iAgOpZ}Fl[{IlRyGfUwKpb@_WpgAc|@nXwRhaE_aCdp@ab@rSaQxs@yq@bn@u^fqBscAxp@kZf|Dc}Ane@wNnOoD`LoBf^iEffDqT~sD{a@zlDyTvk@cG`iA{RtqAcTxUaCvhCuJtl@}@hd@zAlKv@d\\|Dbd@bJvkEpjAda@`IfxC~a@~_@vHh~Ata@loAtZdRtD~u@pJj\\jB|^l@z`FoCrd@Rt}AfIneCbOnvB`Vt_Hh~@`vAbO~Mf@bZV`c@}@rfOqbAf]oB`QShQB`o@jCjSpBtyAdSlj@pDftAfBzt@`@pp@aEzl@}JhmAmX`uA{Wnr@gIhaD_Xf\\}Ef\\kH~[oJpF{Bbr@y[tTsNjQuM`UqStg@gh@fcFkpFh^g\\|KyIvV{OvuBcpA`{@ca@ha@sNjx@{Q`zA_Srg@uIre@_Mfc@wOpIwDfm@q[v{EarCptA_w@nYiNvTqIr`@kLzgBo^fn@qPp`@cNrbAab@lp@eVlgIkcCnl@}Sb\\gOdkByhAv^}Opz@aZfSkGzu@qR|XwErWeChVuApe@WfT`@ld@vDxi@vIvn@zMb`@lJ~]xL`XvLvnCptAzMrE~g@bObR`Exe@tHjTbBxg@pA|bAyC`^cB`\\}B`xAsQpd@wGja@iJte@oOduAel@jh@{RfZkIfRiEloFsdAp`@gLtLkE~[iNpOgI|VyObb@k\\t^m^tjBcoB~iAkaAlwAghAngBqwAl_Aar@~|FwfD|r@i\\re@uOld@wKjj@gG|UqA`|@o@bdAsBriBVno@`@p|D|DrVhBfVrCp_@fIb]jJtx@n[hNlKbUrNlU~Qd_@|^hOxPjG~Id^`k@bLfT`Rxa@~Tzr@|GlXrMzl@dYtjAhJlYxVtm@dUh^|Y``@nTjVtp@`h@fr@~b@fm@d^jSpJtTxIpg@jNfL~BjLpBjZxClpN`p@~\\\\dU_@ba@qCzf@yHlmIuiBby@wP`h@oJtl@kGvOy@`]i@|TJ`QZzVpAff@rFr[vFjWnGdr@hTfhXzyIzh@dOti@pJjWrCn`Dd[|wArOh|Ere@|eIhw@xwDr_@~VvBbWlAzV\\nYMjTo@fZsBlaL}nAvh@eEjmh@_nDv`@kD|d@sF`jMu~Ab~@}Lli@aMncNwpEtnFciBpVgHfRcEfz@_MbSoBd{DoWny@sGj`Ng_AfwFk_AbrEww@zbE}_AbqH_fBx|KwfCfn@wI~YmBjfGc[|^yDzTeDdpAuT",
-                "euxgEubxkUvvC_h@`j@}LdVgHz|@yZvkDsoAfb@uRfl@m^`XqRrY}XhM}N`Wk\\nTm\\tN{V~NwX~KuVtVkr@fx@ovBpjHykRxtGyaQ~Pwb@lVmf@zUm`@xl@gx@biBw}B|[_`@hy@cgAt~BatClNiNfP{NrXcTf\\yTnJqFhqFomCpSuMndAkw@fjGsfFdr@}t@|aE_xE|oAsyAds@c|@j|JgcOdPgTlgFi{HlfAs~A|KaOpUaXvrFa_GtZm_@jV{]rGuK~KyR`Uee@pqOoq]n~AemDxY}j@v]mi@xVk\\|SaWzW_XlaIqeH~xH{{Gzd@ib@zSgTx`@sg@`M}QvSe_@rVyj@jdFqwMxLwXnL{UvTk_@rRuXp}EsoGb_@kg@dN}TbKySdF_MrIoVlJo^~EkWrBmOpBeRtBoZ|@}j@c@y]yDwh@{BqQaFyYwGsXiNma@qLeX_Ri\\g[ga@ogA{mAqW}^aCkFyPw[{Uuf@cGeQob@iwAeNc`@whA}lCw[o`A{Scl@ySaq@ieB}cGiP{c@iY_o@mOiYqUq_@aVo\\}MqPsa@uc@uu@mp@}t@qt@mF}Fa\\ee@cQcZqJcRyQeb@qrAcnDwIyXkIm[mIaa@kJum@ceAaaJ_Fq`@oEyXkz@e~D{gA}eFoM{j@yE{QoMia@eMq[oKqUuJkRcqAcyBaV{f@yQse@iRap@qGgYuJik@eF_c@eCkY}Bkc@w@y]G{s@~@iwBLsxAeAuf@iAqU{F_s@{l@kxEqC}]{Aw_@]{]LqRrBil@xEeh@pJcn@`Jcb@h{ByhJfVmfAtF{[vF{b@tq@edGvGyh@nDsTzKeh@pM{d@vL}]dSge@zKuTjM{Tp^qh@zxEeaGzcBexBxfBqpCj\\ye@xrEyxFzU_[vRaZlLoSxNeYt{T}`d@fMaXdLkXfLs[nLy`@v|Hm}YtSyw@tDwP`FeWhr@qcEjIok@nG}q@nMobCtAaPjJ{s@hKog@dJo[zJuXzP}_@fUm`@`Ug[tmG}eHxNkOlSyWfTa[l`@_v@vRqg@fs@_xBbMec@xDwP|Mkw@zPo{Al]}eDxAmLzI{f@|Mui@xGeUvh@g_BfRcg@dPq]lLoT|Ysd@`kBi`CvXo[vb@}_@fxDmxClR}PdRgRlRaUlS_XnlDe{Eh[y^v`@m_@b^cXlPmKbUgMjpLy{F~^cUvP}L|\\sY~Y_[bOsQjVw]tRw[pTed@z_J_vS|tAebDfSgl@zOim@hLol@`Jwo@vXizB|Dsb@hBuZtIejCDq]c@uVsCaj@gF_f@uTyuAeHcm@}Ri`DmAgc@@cc@jAga@vC_b@`Ec]|DyUrFyWdHiX~tCekJzpAycEpJ{\\|FoVjEwUfHkk@~Cqe@z@{^Cse@yAmd@iCc]uGii@sTwyAoCkXcBaWgAu[Qci@l@oZtBga@fCeX`EiZzJmg@x{AouFzL}g@xI}c@laAoaGdOgtAvb@ajEhGmh@vGo_@|Ik]nMq^bLgVzHiNbLeQxQgUfUsT|KaJtKsH~U{MrU_KdMgEzlA_\\jW}HjPyGjRkKlNqJfXsVfKqLfs@a}@jIaJnNaL`OcI|OqFtHeB`L{AxIc@lgBuD"
+                "kzhrFo`heUxKlQtZtTtCrDnB`FjZbjCxCvLtEdJzFfGrGvDj`Bdn@hNrEde@dKd|@rQbn@dKrMvCn_Ad[`mDldAvUlGvU~DlW|A~OApVsA~SgDbYgIhQaIfT{MxM}KpTyUhiEciFxXq_@ps@}eAvRu[~HiNxVih@nP{a@hsAqoDvIgT~L{WdSi_@`wBmtD~oBqwDzMoXvLwXhLk[bKe]pJu_@bKih@pb@}dCpKue@dKi_@jS{m@nkA{yCti@oaBhSkj@hn@a{ArwDqjItRu_@nwAujCdVmf@bdDuyHxvCihGdQs\\`Rk[du@weAfOwRpViXbOkNbhAe~@nQkPdTqUpVq[zTq]hgEwoHhYob@tYk^dOwO|S_Slm@_e@~cA{t@bWkTtXgYj{D{{E~eDayE~RiWdPgQbUyS`VoQdPeKv[_Pj]kMl[mIn[}EfvF_w@zhGsy@h~CwY`b@oBvUOj|H`EhZjAnaC~OpkAzI|UnCzUjEd]nIroE`bBxQ~Ff[dIbR|Dn[~EjoMdlB|aAdPje@fL`pF~lB~_@`Lb\\tGrl@|Htq@tErtGp\\rxAhI~hDt]db@tG`XfGteMpnDvYdJhYzKz_DprAh_GthBx_@jMdZrMzXzN`_CvtAfd@nW~UtLnc@lQfsC~`Afa@vLhKxBxbGhjAvc@rK`V~H~TvIhc@|Sde@hYpjDriC~Z|SrsD`}B||Ad_Aj\\~O|^tNhOxEf_Lf|Cn_@bN|pAhk@t]tN|[fLd[lIz\\`H~qGdhAh{JxbBra@bJdRlFjLnDv`@pOhyClxA`[jMfa@`MzgMl`Djh@xOfg@zRzpE`lBrxKfrEll@~TpaM|aE~TtGhUrFrpBpd@dh@pNze@pPl`Cr|@rZzJ|yGbnBfiA|\\jd@lPjoBd{@dPlGff@`On{Cju@ra@bH|]xDha@lCplB~GrYxAtUdClWxDvwHlaBha@xHnXvDtZ`DbuM~cAb^xAxb@Bld@iBr|Isp@df@kElUgDfRsDd]cJ|]sMt_@kRvPcKnnAiy@pg@w^rnB{rA|{@kh@hwAoy@tOwKvZoUbgB_bB~NyLzZiTxoCodBzzAm`A`_@eY~dB_xA|[iUxLsHr_@{RzkA}l@zzAqt@`f@iXfPoK`|FkaElt@qb@~gCewAra@aXliEgwCvaJigFdYgSzoGsfFtQuMb[wR|fEg}BfXkPpNkKdaJ_oHjn@cf@h^sTxX}M~ZoLlb@mLfe@aIv^kDzsGib@dW{CdlByZb]gDzQ_Ar^_@tdMmC~i@p@nzC|Gtk@bAfVBjYk@~SyAnToCzz@yNvKaCfSwCbZcClYw@nb@h@rPbAd\\nD|zEzz@|d@bG|_@tBfl@uCzg@{Gt^cHdR{FvKyEj^yP|M}Hvv@uh@jx@sk@vNiIne@_WrK}E~RyGvPwErQsDra@oFpsAgMn[wBbOg@~sEwEphAr@lN@fZo@`]}BdVoC~dBySjVuDjV_FhNyD~ZsK`JwDtUoLdVeOzUwQbJkI~OmOxa@kc@zZoYffA{|@`p@im@vSoPlaAmq@x[wRlMsGnSwIn_@wLtHmBjZmF`iAgOpZ}Fl[{IlRyGfUwKpb@_WpgAc|@nXwRhaE_aCdp@ab@rSaQxs@yq@bn@u^fqBscAxp@kZf|Dc}Ane@wNnOoD`LoBf^iEffDqT~sD{a@zlDyTvk@cG`iA{RtqAcTxUaCvhCuJtl@}@hd@zAlKv@d\\|Dbd@bJvkEpjAda@`IfxC~a@~_@vHh~Ata@loAtZdRtD~u@pJj\\jB|^l@z`FoCrd@Rt}AfIneCbOnvB`Vt_Hh~@`vAbO~Mf@bZV`c@}@rfOqbAf]oB`QShQB`o@jCjSpBtyAdSlj@pDftAfBzt@`@pp@aEzl@}JhmAmX`uA{Wnr@gIhaD_Xf\\}Ef\\kH~[oJpF{Bbr@y[tTsNjQuM`UqStg@gh@fcFkpFh^g\\|KyIvV{OvuBcpA`{@ca@ha@sNjx@{Q`zA_Srg@uIre@_Mfc@wOpIwDfm@q[v{EarCptA_w@nYiNvTqIr`@kLzgBo^fn@qPp`@cNrbAab@lp@eVlgIkcCnl@}Sb\\gOdkByhAv^}Opz@aZfSkGzu@qR|XwErWeChVuApe@WfT`@ld@vDxi@vIvn@zMb`@lJ~]xL`XvLvnCptAzMrE~g@bObR`Exe@tHjTbBxg@pA|bAyC`^cB`\\}B`xAsQpd@wGja@iJte@oOduAel@jh@{RfZkIfRiEloFsdAp`@gLtLkE~[iNpOgI|VyObb@k\\t^m^tjBcoB~iAkaAlwAghAngBqwAl_Aar@~|FwfD|r@i\\re@uOld@wKjj@gG|UqA`|@o@bdAsBriBVno@`@p|D|DrVhBfVrCp_@fIb]jJtx@n[hNlKbUrNlU~Qd_@|^hOxPjG~Id^`k@bLfT`Rxa@~Tzr@|GlXrMzl@dYtjAhJlYxVtm@dUh^|Y``@nTjVtp@`h@fr@~b@fm@d^jSpJtTxIpg@jNfL~BjLpBjZxClpN`p@~\\\\dU_@ba@qCzf@yHlmIuiBby@wP`h@oJtl@kGvOy@`]i@|TJ`QZzVpAff@rFr[vFjWnGdr@hTfhXzyIzh@dOti@pJjWrCn`Dd[|wArOh|Ere@|eIhw@xwDr_@~VvBbWlAzV\\nYMjTo@fZsBlaL}nAvh@eEjmh@_nDv`@kD|d@sF`jMu~Ab~@}Lli@aMncNwpEtnFciBpVgHfRcEfz@_MbSoBd{DoWny@sGj`Ng_AfwFk_AbrEww@zbE}_AbqH_fBx|KwfCfn@wI~YmBjfGc[|^yDzTeDdpAuTpu@gOvvC_h@`j@}LdVgHz|@yZvkDsoAfb@uRfl@m^`XqRrY}XhM}N`Wk\\nTm\\tN{V~NwX~KuVtVkr@fx@ovBpjHykRxtGyaQ~Pwb@lVmf@zUm`@xl@gx@biBw}B|[_`@hy@cgAt~BatClNiNfP{NrXcTf\\yTnJqFhqFomCpSuMndAkw@fjGsfFdr@}t@|aE_xE|oAsyAds@c|@j|JgcOdPgTlgFi{HlfAs~A|KaOpUaXvrFa_GtZm_@jV{]rGuK~KyR`Uee@pqOoq]n~AemDxY}j@v]mi@xVk\\|SaWzW_XlaIqeH~xH{{Gzd@ib@zSgTx`@sg@`M}QvSe_@rVyj@jdFqwMxLwXnL{UvTk_@rRuXp}EsoGb_@kg@dN}TbKySdF_MrIoVlJo^~EkWrBmOpBeRtBoZ|@}j@c@y]yDwh@{BqQaFyYwGsXiNma@qLeX_Ri\\g[ga@ogA{mAqW}^aCkFyPw[{Uuf@cGeQob@iwAeNc`@whA}lCw[o`A{Scl@ySaq@ieB}cGiP{c@iY_o@mOiYqUq_@aVo\\}MqPsa@uc@uu@mp@}t@qt@mF}Fa\\ee@cQcZqJcRyQeb@qrAcnDwIyXkIm[mIaa@kJum@ceAaaJ_Fq`@oEyXkz@e~D{gA}eFoM{j@yE{QoMia@eMq[oKqUuJkRcqAcyBaV{f@yQse@iRap@qGgYuJik@eF_c@eCkY}Bkc@w@y]G{s@~@iwBLsxAeAuf@iAqU{F_s@{l@kxEqC}]{Aw_@]{]LqRrBil@xEeh@pJcn@`Jcb@h{ByhJfVmfAtF{[vF{b@tq@edGvGyh@nDsTzKeh@pM{d@vL}]dSge@zKuTjM{Tp^qh@zxEeaGzcBexBxfBqpCj\\ye@xrEyxFzU_[vRaZlLoSxNeYt{T}`d@fMaXdLkXfLs[nLy`@v|Hm}YtSyw@tDwP`FeWhr@qcEjIok@nG}q@nMobCtAaPjJ{s@hKog@dJo[zJuXzP}_@fUm`@`Ug[tmG}eHxNkOlSyWfTa[l`@_v@vRqg@fs@_xBbMec@xDwP|Mkw@zPo{Al]}eDxAmLzI{f@|Mui@xGeUvh@g_BfRcg@dPq]lLoT|Ysd@`kBi`CvXo[vb@}_@fxDmxClR}PdRgRlRaUlS_XnlDe{Eh[y^v`@m_@b^cXlPmKbUgMjpLy{F~^cUvP}L|\\sY~Y_[bOsQjVw]tRw[pTed@z_J_vS|tAebDfSgl@zOim@hLol@`Jwo@vXizB|Dsb@hBuZtIejCDq]c@uVsCaj@gF_f@uTyuAeHcm@}Ri`DmAgc@@cc@jAga@vC_b@`Ec]|DyUrFyWdHiX~tCekJzpAycEpJ{\\|FoVjEwUfHkk@~Cqe@z@{^Cse@yAmd@iCc]uGii@sTwyAoCkXcBaWgAu[Qci@l@oZtBga@fCeX`EiZzJmg@x{AouFzL}g@xI}c@laAoaGdOgtAvb@ajEhGmh@vGo_@|Ik]nMq^bLgVzHiNbLeQxQgUfUsT|KaJtKsH~U{MrU_KdMgEzlA_\\jW}HjPyGjRkKlNqJfXsVfKqLfs@a}@jIaJnNaL`OcI|OqFtHeB`L{AxIc@lgBuD"
         ],
         "jinxi_spur": [
                 "exbnFwhliUzkAwRfPgE|GgDzG{EhGiGlF_H`E{GdHiRfEgUbA{P?}TyB}^mEwj@kAsYPua@bCujACwNgKomB_Bmj@s@iiAi@gXhCyi@",
@@ -3416,11 +3752,150 @@
         renderSidebarList(activeLines, activeLineIds, activeStations);
     }
 
+    let isSidebarOpen = true;
+    let mapNoticeTimer = null;
+
+    function toggleLeftSidebar(forceOpen) {
+        const aside = document.getElementById('leftSidebar');
+        const edgeBtn = document.getElementById('sidebarEdgeToggleBtn');
+        const edgeIcon = document.getElementById('sidebarEdgeToggleIcon');
+        const edgeLabel = document.getElementById('sidebarEdgeToggleLabel');
+        if (!aside) return;
+
+        isSidebarOpen = typeof forceOpen === 'boolean' ? forceOpen : !isSidebarOpen;
+        aside.classList.toggle('sidebar-collapsed', !isSidebarOpen);
+
+        if (edgeBtn && edgeIcon && edgeLabel) {
+            if (isSidebarOpen) {
+                edgeBtn.title = '收起左侧信息栏，专心浏览地图';
+                edgeIcon.className = 'fa-solid fa-chevron-left text-xs';
+                edgeLabel.classList.add('hidden');
+            } else {
+                edgeBtn.title = '展开左侧信息栏';
+                edgeIcon.className = 'fa-solid fa-chevron-right text-xs text-[#dc2626]';
+                edgeLabel.classList.remove('hidden');
+            }
+        }
+
+        if (map) {
+            const startTs = performance.now();
+            const syncMapSize = (now) => {
+                map.invalidateSize({ pan: false });
+                if (now - startTs < 290) {
+                    requestAnimationFrame(syncMapSize);
+                }
+            };
+            requestAnimationFrame(syncMapSize);
+        }
+    }
+
+    function showMapNotice(message, durationMs = 4600) {
+        const toast = document.getElementById('mapNoticeToast');
+        const textEl = document.getElementById('mapNoticeToastText');
+        if (!toast || !textEl) return;
+        textEl.textContent = message;
+        toast.classList.remove('hidden');
+        if (mapNoticeTimer) clearTimeout(mapNoticeTimer);
+        mapNoticeTimer = setTimeout(() => {
+            toast.classList.add('hidden');
+        }, durationMs);
+    }
+
+    function hideMapNotice() {
+        const toast = document.getElementById('mapNoticeToast');
+        if (toast) toast.classList.add('hidden');
+        if (mapNoticeTimer) {
+            clearTimeout(mapNoticeTimer);
+            mapNoticeTimer = null;
+        }
+    }
+
+    function formatSecHM(sec) {
+        const norm = ((Math.floor(sec) % 86400) + 86400) % 86400;
+        const h = Math.floor(norm / 3600);
+        const m = Math.floor((norm % 3600) / 60);
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function getStatusBadgeClasses(statusKey, variant = 'light') {
+        if (variant === 'header') {
+            if (statusKey === 'waiting') return 'bg-sky-500 text-white';
+            if (statusKey === 'dwell') return 'bg-amber-500 text-white';
+            if (statusKey === 'running') return 'bg-[#dc2626] text-white';
+            if (statusKey === 'arrived') return 'bg-emerald-600 text-white';
+            return 'bg-slate-600 text-slate-200';
+        }
+        if (statusKey === 'waiting') return 'text-sky-700 bg-sky-50 border-sky-200';
+        if (statusKey === 'dwell') return 'text-amber-700 bg-amber-50 border-amber-200';
+        if (statusKey === 'running') return 'text-[#dc2626] bg-red-50 border-red-200';
+        if (statusKey === 'arrived') return 'text-emerald-700 bg-emerald-50 border-emerald-200';
+        return 'text-slate-500 bg-slate-100 border-slate-200';
+    }
+
     function renderSidebarList(activeLines, activeLineIds, activeStations) {
         const container = document.getElementById('sidebarListContainer');
         if (!container) return;
 
         const q = currentSearchQuery.trim().toLowerCase();
+
+        if (currentTab === 'train') {
+            const matchedTrains = compiledTrains.filter(tr => {
+                if (!q) return true;
+                const stopMatch = tr.stops.some(s =>
+                    s.station.toLowerCase().includes(q) || s.shortName.toLowerCase().includes(q)
+                );
+                return tr.code.toLowerCase().includes(q) ||
+                       tr.origin.toLowerCase().includes(q) ||
+                       tr.destination.toLowerCase().includes(q) ||
+                       tr.lineName.toLowerCase().includes(q) ||
+                       stopMatch;
+            });
+
+            if (matchedTrains.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10 text-slate-400 text-xs">
+                        <i class="fa-solid fa-train text-2xl mb-2 block opacity-40"></i>
+                        未找到匹配的车次信息
+                    </div>
+                `;
+                return;
+            }
+
+            const bj = epochToBeijingParts(getCurrentSimEpochMs());
+            container.innerHTML = matchedTrains.map(tr => {
+                const st = evaluateTrainStateAtSec(tr, bj.secOfDay);
+                const badgeCls = getStatusBadgeClasses(st.statusKey, 'light');
+                const detailTxt = st.active ? st.sectionText : st.reason;
+                const stopNames = tr.stops.map(s => s.shortName).join(' — ');
+                return `
+                    <div onclick="locateTrainFromSidebar('${tr.code}')" data-sidebar-train-card="${tr.code}" class="bg-white rounded-lg border border-slate-200/90 p-3 hover:border-[#dc2626] hover:shadow-xs cursor-pointer transition space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="px-2 py-0.5 rounded bg-[#0f172a] text-white text-xs font-extrabold tracking-wide shrink-0">${tr.code}</span>
+                                <span class="text-xs font-bold text-slate-800 truncate">${tr.origin} → ${tr.destination}</span>
+                            </div>
+                            <span data-sidebar-train-badge="${tr.code}" class="text-[10.5px] font-bold px-2 py-0.5 rounded border shrink-0 ${badgeCls}">${st.statusLabel}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-600">
+                            <span>${tr.lineName}</span>
+                            <span class="font-mono text-slate-500">${tr.depTime} 始发 – ${tr.arrTime} 终到 (${tr.durationText})</span>
+                        </div>
+                        <div class="text-[10.5px] text-slate-400 leading-relaxed bg-slate-50 px-2 py-1.5 rounded border border-slate-100">
+                            途经停站：${stopNames}
+                        </div>
+                        <div class="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px]">
+                            <span data-sidebar-train-detail="${tr.code}" class="text-slate-600 font-medium truncate pr-2">${detailTxt}</span>
+                            <span class="text-[#dc2626] font-semibold shrink-0 flex items-center gap-1 text-[10.5px]">
+                                <i class="fa-solid fa-location-crosshairs"></i>
+                                <span>定位</span>
+                            </span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            return;
+        }
+
         const filteredStations = activeStations.filter(st => {
             if (!q) return true;
             const lineMatch = st.lines.some(lid => activeLineIds.has(lid) && LINE_MAP[lid].name.toLowerCase().includes(q));
@@ -3503,23 +3978,48 @@
         }
     }
 
+    function syncSidebarTrainCardsLive(bj) {
+        if (currentTab !== 'train') return;
+        compiledTrains.forEach(tr => {
+            const badgeEl = document.querySelector(`[data-sidebar-train-badge="${tr.code}"]`);
+            const detailEl = document.querySelector(`[data-sidebar-train-detail="${tr.code}"]`);
+            if (!badgeEl && !detailEl) return;
+            const st = evaluateTrainStateAtSec(tr, bj.secOfDay);
+            if (badgeEl) {
+                const nextCls = `text-[10.5px] font-bold px-2 py-0.5 rounded border shrink-0 ${getStatusBadgeClasses(st.statusKey, 'light')}`;
+                if (badgeEl.className !== nextCls) badgeEl.className = nextCls;
+                if (badgeEl.textContent !== st.statusLabel) badgeEl.textContent = st.statusLabel;
+            }
+            if (detailEl) {
+                const txt = st.active ? st.sectionText : st.reason;
+                if (detailEl.textContent !== txt) detailEl.textContent = txt;
+            }
+        });
+    }
+
     function setYear(year) {
         currentYear = year;
         updateStatsAndSidebar();
         renderMapLayers();
+        if (typeof updateLiveTrainsOnMap === 'function') {
+            updateLiveTrainsOnMap();
+        }
     }
 
     function switchTab(tab) {
         currentTab = tab;
-        const btnProv = document.getElementById('tabBtnProvince');
-        const btnLine = document.getElementById('tabBtnLine');
-        if (tab === 'province') {
-            btnProv.className = 'py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 border-[#dc2626] text-[#dc2626] bg-white transition';
-            btnLine.className = 'py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
-        } else {
-            btnLine.className = 'py-2.5 text-xs font-bold flex items-center justify-center gap-1.5 border-b-2 border-[#dc2626] text-[#dc2626] bg-white transition';
-            btnProv.className = 'py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
-        }
+        const tabMap = {
+            province: document.getElementById('tabBtnProvince'),
+            line: document.getElementById('tabBtnLine'),
+            train: document.getElementById('tabBtnTrain')
+        };
+        const activeCls = 'py-2.5 text-[11.5px] font-bold flex items-center justify-center gap-1 border-b-2 border-[#dc2626] text-[#dc2626] bg-white transition';
+        const idleCls = 'py-2.5 text-[11.5px] font-semibold flex items-center justify-center gap-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
+        Object.keys(tabMap).forEach(key => {
+            if (tabMap[key]) {
+                tabMap[key].className = key === tab ? activeCls : idleCls;
+            }
+        });
         updateStatsAndSidebar();
     }
 
@@ -3731,6 +4231,10 @@
         ormPane.style.zIndex = '450';
         ormPane.style.pointerEvents = 'none';
 
+        // 实时运行列车专属顶层窗格：置于所有线路与车站标签 (650) 之上
+        const liveTrainPane = map.createPane('liveTrainPane');
+        liveTrainPane.style.zIndex = '680';
+
         // 免 Key 稳定瓦片底图：严格设置 maxNativeZoom 与 maxZoom 防止超出数据源层级出现无数据灰图
         baseLayers.topo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
             maxNativeZoom: BASE_MAX_ZOOM.topo,
@@ -3780,8 +4284,882 @@
         ALL_LINES.forEach(line => {
             osmTrackGeometries[line.id] = getFallbackCorridorGeom(line.id);
         });
+        compileTrainDefinitions();
         updateStatsAndSidebar();
         renderMapLayers();
+        initLiveTrainSystem();
+    }
+
+    // ============================================================================
+    // 8. 实时列车运行追踪引擎 + 北京时间 (UTC+8) 模拟时间控制器
+    //    时刻表数据由外部独立文件 train_timetables.js (window.TRAIN_TIMETABLES) 提供
+    // ============================================================================
+    const BJ_TZ_OFFSET_MS = 8 * 3600 * 1000; // 严格锁定东八区北京时间 (UTC+8)
+    let simTimeOffsetMs = 0;                 // 相对真实时间的毫秒偏移（0 = 当前真实北京时间）
+    let isRealtimeSync = true;               // 是否处于真实北京时间同步状态
+    let isClockRunning = true;               // 秒针是否持续走动（手动切换任意时间仍保持 true 走表）
+    let pausedEpochMs = null;                // 仅当点击暂停键时记录冻结时间戳
+    let showLiveTrains = true;
+    let followTrainCode = null;
+    let liveTrainLayerGroup = null;
+    let compiledTrains = [];
+    let liveTrainMarkers = {};
+    let liveClockTimer = null;
+
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+        const R = 6371000.0;
+        const toRad = Math.PI / 180.0;
+        const dLat = (lat2 - lat1) * toRad;
+        const dLng = (lng2 - lng1) * toRad;
+        const a = Math.sin(dLat * 0.5) ** 2 +
+                  Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLng * 0.5) ** 2;
+        return 2.0 * R * Math.asin(Math.min(1.0, Math.sqrt(a)));
+    }
+
+    function parseTimeToSeconds(hms) {
+        if (!hms) return null;
+        const parts = hms.split(':').map(Number);
+        return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+    }
+
+    function pad2(n) {
+        return String(Math.floor(Math.abs(n))).padStart(2, '0');
+    }
+
+    function getCurrentSimEpochMs() {
+        if (!isClockRunning && pausedEpochMs !== null) {
+            return pausedEpochMs;
+        }
+        return Date.now() + simTimeOffsetMs;
+    }
+
+    function epochToBeijingParts(epochMs) {
+        const d = new Date(epochMs + BJ_TZ_OFFSET_MS);
+        const year = d.getUTCFullYear();
+        const month = d.getUTCMonth() + 1;
+        const day = d.getUTCDate();
+        const hour = d.getUTCHours();
+        const minute = d.getUTCMinutes();
+        const second = d.getUTCSeconds();
+        const secOfDay = hour * 3600 + minute * 60 + second;
+        return {
+            year, month, day, hour, minute, second, secOfDay,
+            dateStr: `${year}-${pad2(month)}-${pad2(day)}`,
+            timeStr: `${pad2(hour)}:${pad2(minute)}:${pad2(second)}`
+        };
+    }
+
+    function beijingPartsToEpochMs(year, month, day, hour, minute, second) {
+        return Date.UTC(year, month - 1, day, hour, minute, second) - BJ_TZ_OFFSET_MS;
+    }
+
+    // 将车站坐标投影到连续轨道折线上，返回距起点的精确里程 (米)
+    function projectStationArcMeters(lat, lng, pts, cumMeters) {
+        let bestDist = Infinity;
+        let bestArc = 0;
+        for (let i = 0; i < pts.length - 1; i++) {
+            const ax = pts[i][0], ay = pts[i][1];
+            const bx = pts[i + 1][0], by = pts[i + 1][1];
+            const cosLat = Math.cos(((ax + bx) * 0.5) * Math.PI / 180.0);
+            const dx = bx - ax;
+            const dy = (by - ay) * cosLat;
+            const px = lat - ax;
+            const py = (lng - ay) * cosLat;
+            const denom = dx * dx + dy * dy;
+            const t = denom === 0 ? 0 : Math.max(0, Math.min(1, (px * dx + py * dy) / denom));
+            const qx = ax + t * (bx - ax);
+            const qy = ay + t * (by - ay);
+            const d = haversineMeters(lat, lng, qx, qy);
+            if (d < bestDist) {
+                bestDist = d;
+                const segLen = cumMeters[i + 1] - cumMeters[i];
+                bestArc = cumMeters[i] + t * segLen;
+            }
+        }
+        return bestArc;
+    }
+
+    // 根据累计里程 sMeters 插值精确经纬度，并用前后滑窗计算平滑前进方位角 (0°=正北，顺时针)
+    function sampleTrackAtArc(pts, cumMeters, sMeters, reverseDir = false) {
+        const totalLen = cumMeters[cumMeters.length - 1];
+        const clampedS = Math.max(0, Math.min(totalLen, sMeters));
+
+        function interpPoint(targetS) {
+            const s = Math.max(0, Math.min(totalLen, targetS));
+            let lo = 0, hi = cumMeters.length - 1;
+            while (lo < hi - 1) {
+                const mid = (lo + hi) >> 1;
+                if (cumMeters[mid] <= s) lo = mid;
+                else hi = mid;
+            }
+            const segLen = cumMeters[hi] - cumMeters[lo];
+            const t = segLen <= 1e-6 ? 0 : (s - cumMeters[lo]) / segLen;
+            return [
+                pts[lo][0] + t * (pts[hi][0] - pts[lo][0]),
+                pts[lo][1] + t * (pts[hi][1] - pts[lo][1])
+            ];
+        }
+
+        const pos = interpPoint(clampedS);
+        const deltaAhead = reverseDir ? -180 : 180;
+        const deltaBehind = reverseDir ? 120 : -120;
+        const pBehind = interpPoint(clampedS + deltaBehind);
+        const pAhead = interpPoint(clampedS + deltaAhead);
+
+        const cosLat = Math.cos(pos[0] * Math.PI / 180.0);
+        const dLat = pAhead[0] - pBehind[0];
+        const dLng = (pAhead[1] - pBehind[1]) * cosLat;
+        let bearing = Math.atan2(dLng, dLat) * 180.0 / Math.PI;
+        if (bearing < 0) bearing += 360.0;
+
+        return { lat: pos[0], lng: pos[1], bearing };
+    }
+
+    // 从外部 train_timetables.js 编译列车真实轨道弧长表与各站间余弦 S 曲线加减速动力学参数
+    function compileTrainDefinitions() {
+        const stLookup = {};
+        ALL_STATIONS.forEach(s => { stLookup[s.name] = s; });
+
+        const sourceTimetables = Array.isArray(window.TRAIN_TIMETABLES) ? window.TRAIN_TIMETABLES : [];
+
+        compiledTrains = sourceTimetables.map(def => {
+            const mergedPts = [];
+            def.lineIds.forEach(lid => {
+                const segs = osmTrackGeometries[lid] || getFallbackCorridorGeom(lid);
+                segs.forEach(seg => {
+                    seg.forEach(pt => {
+                        if (mergedPts.length === 0 ||
+                            haversineMeters(mergedPts[mergedPts.length - 1][0], mergedPts[mergedPts.length - 1][1], pt[0], pt[1]) > 0.5) {
+                            mergedPts.push(pt);
+                        }
+                    });
+                });
+            });
+
+            const cumMeters = [0];
+            for (let i = 1; i < mergedPts.length; i++) {
+                cumMeters.push(
+                    cumMeters[i - 1] + haversineMeters(mergedPts[i - 1][0], mergedPts[i - 1][1], mergedPts[i][0], mergedPts[i][1])
+                );
+            }
+
+            const stopsCompiled = def.stops.map(st => {
+                const stObj = stLookup[st.station];
+                const arcM = stObj ? projectStationArcMeters(stObj.lat, stObj.lng, mergedPts, cumMeters) : 0;
+                return {
+                    ...st,
+                    arrSec: parseTimeToSeconds(st.arr),
+                    depSec: parseTimeToSeconds(st.dep),
+                    arcM
+                };
+            });
+
+            const reverseDir = stopsCompiled[stopsCompiled.length - 1].arcM < stopsCompiled[0].arcM;
+            const totalRunMeters = Math.abs(stopsCompiled[stopsCompiled.length - 1].arcM - stopsCompiled[0].arcM);
+
+            // 预计算每一区间在严格满足 Δs = ∫v(t)dt 条件下的加减速时间与巡航速度
+            // 等效平均加速度 aAcc=0.30 m/s²，减速度 aDec=0.35 m/s²
+            const aAcc = 0.30;
+            const aDec = 0.35;
+            const kFactor = 0.5 * (1.0 / aAcc + 1.0 / aDec);
+
+            const segments = [];
+            for (let i = 0; i < stopsCompiled.length - 1; i++) {
+                const sA = stopsCompiled[i];
+                const sB = stopsCompiled[i + 1];
+                const dt = sB.arrSec - sA.depSec;
+                const ds = Math.abs(sB.arcM - sA.arcM);
+                const dirSign = sB.arcM >= sA.arcM ? 1 : -1;
+
+                let vCruise, tAcc, tDec;
+                const disc = dt * dt - 4.0 * kFactor * ds;
+                if (disc >= 0) {
+                    vCruise = (dt - Math.sqrt(disc)) / (2.0 * kFactor);
+                    tAcc = vCruise / aAcc;
+                    tDec = vCruise / aDec;
+                } else {
+                    tAcc = 0.45 * dt;
+                    tDec = 0.45 * dt;
+                    vCruise = ds / (dt - 0.5 * (tAcc + tDec));
+                }
+
+                segments.push({
+                    fromIdx: i,
+                    toIdx: i + 1,
+                    fromStop: sA,
+                    toStop: sB,
+                    tStart: sA.depSec,
+                    tEnd: sB.arrSec,
+                    dt,
+                    ds,
+                    sStart: sA.arcM,
+                    dirSign,
+                    vCruise,
+                    tAcc,
+                    tDec
+                });
+            }
+
+            const firstDepSec = stopsCompiled[0].depSec;
+            const lastArrSec = stopsCompiled[stopsCompiled.length - 1].arrSec;
+
+            return {
+                ...def,
+                pts: mergedPts,
+                cumMeters,
+                stops: stopsCompiled,
+                segments,
+                reverseDir,
+                originArcM: stopsCompiled[0].arcM,
+                totalRunMeters,
+                firstDepSec,
+                lastArrSec,
+                visibleStartSec: firstDepSec - 10 * 60, // 发车前 10 分钟始发站显示图标
+                visibleEndSec: lastArrSec + 10 * 60     // 到达终点站后保留图标 10 分钟后消失
+            };
+        });
+    }
+
+    // 计算某趟列车在当天第 secOfDay 秒时的空间位置、朝向角与三态状态（待发车 / 运行中 / 已到达）
+    function evaluateTrainStateAtSec(train, secOfDay) {
+        if (currentYear < train.minYear) {
+            return {
+                active: false,
+                statusKey: 'inactive',
+                statusLabel: '不在运行时刻',
+                reason: `${train.minYear}年前${train.lineName}尚未开通`
+            };
+        }
+        if (secOfDay < train.visibleStartSec || secOfDay > train.visibleEndSec) {
+            return {
+                active: false,
+                statusKey: 'inactive',
+                statusLabel: '不在运行时刻',
+                reason: `不在运行时刻（运行 ${train.depTime}–${train.arrTime}）`
+            };
+        }
+
+        const totalKm = train.totalRunMeters / 1000.0;
+
+        // 1. 发车前 10 分钟始发站候发阶段 -> 状态：“待发车”
+        if (secOfDay < train.firstDepSec) {
+            const pose = sampleTrackAtArc(train.pts, train.cumMeters, train.stops[0].arcM, train.reverseDir);
+            const waitSec = Math.max(1, Math.ceil(train.firstDepSec - secOfDay));
+            const waitMin = Math.floor(waitSec / 60);
+            const remS = waitSec % 60;
+            const countdownTxt = waitMin > 0 ? `${waitMin}分${pad2(remS)}秒后发车` : `${waitSec}秒后发车`;
+            return {
+                active: true,
+                phase: 'boarding',
+                statusKey: 'waiting',
+                statusLabel: '待发车',
+                lat: pose.lat,
+                lng: pose.lng,
+                bearing: pose.bearing,
+                traveledKm: 0,
+                totalKm,
+                sectionText: `始发站：${train.stops[0].station} (${countdownTxt})`,
+                currentStopIdx: 0,
+                passedStopIdx: -1
+            };
+        }
+
+        // 2. 到达终点站后 10 分钟保留阶段 -> 状态：“已到达”
+        if (secOfDay >= train.lastArrSec) {
+            const lastIdx = train.stops.length - 1;
+            const pose = sampleTrackAtArc(train.pts, train.cumMeters, train.stops[lastIdx].arcM, train.reverseDir);
+            return {
+                active: true,
+                phase: 'arrived',
+                statusKey: 'arrived',
+                statusLabel: '已到达',
+                lat: pose.lat,
+                lng: pose.lng,
+                bearing: pose.bearing,
+                traveledKm: totalKm,
+                totalKm,
+                sectionText: `终点站：${train.stops[lastIdx].station} (${train.arrTime}已到达)`,
+                currentStopIdx: lastIdx,
+                passedStopIdx: lastIdx
+            };
+        }
+
+        // 3. 中途车站停靠阶段 -> 仅当列车停靠时保留“停靠 xxx (Ns后发车)”状态，末行去掉重复的“站停 xxx”
+        for (let i = 1; i < train.stops.length - 1; i++) {
+            const st = train.stops[i];
+            if (secOfDay >= st.arrSec && secOfDay < st.depSec) {
+                const pose = sampleTrackAtArc(train.pts, train.cumMeters, st.arcM, train.reverseDir);
+                const remSec = Math.max(1, Math.ceil(st.depSec - secOfDay));
+                const travM = Math.abs(st.arcM - train.originArcM);
+                return {
+                    active: true,
+                    phase: 'dwell',
+                    statusKey: 'dwell',
+                    statusLabel: `停靠 ${st.shortName} (${remSec}s后发车)`,
+                    popupStatusLabel: `停靠 ${st.shortName}`,
+                    lat: pose.lat,
+                    lng: pose.lng,
+                    bearing: pose.bearing,
+                    traveledKm: travM / 1000.0,
+                    totalKm,
+                    sectionText: `下一站 ${train.stops[i + 1].shortName} (${train.stops[i + 1].arr}到)`,
+                    popupSectionText: `${remSec}s后发车 · 下一站 ${train.stops[i + 1].shortName} (${train.stops[i + 1].arr}到)`,
+                    currentStopIdx: i,
+                    passedStopIdx: i
+                };
+            }
+        }
+
+        // 4. 站间正线运行阶段（考虑余弦 S 曲线起步加速、恒速巡航、进站减速的距离积分） -> 状态：“运行中”
+        for (let i = 0; i < train.segments.length; i++) {
+            const seg = train.segments[i];
+            if (secOfDay >= seg.tStart && secOfDay <= seg.tEnd) {
+                const tau = secOfDay - seg.tStart;
+                const { dt, tAcc, tDec, vCruise } = seg;
+                let distInSeg = 0;
+
+                if (tau <= tAcc && tAcc > 0) {
+                    // 零冲击余弦加速距离积分
+                    distInSeg = 0.5 * vCruise * (tau - (tAcc / Math.PI) * Math.sin(Math.PI * tau / tAcc));
+                } else if (tau >= dt - tDec && tDec > 0) {
+                    // 零冲击余弦制动距离积分
+                    const u = tau - (dt - tDec);
+                    const cruiseDur = Math.max(0, dt - tAcc - tDec);
+                    distInSeg = 0.5 * vCruise * tAcc + vCruise * cruiseDur +
+                                0.5 * vCruise * (u + (tDec / Math.PI) * Math.sin(Math.PI * u / tDec));
+                } else {
+                    distInSeg = 0.5 * vCruise * tAcc + vCruise * (tau - tAcc);
+                }
+
+                const sNow = seg.sStart + seg.dirSign * distInSeg;
+                const pose = sampleTrackAtArc(train.pts, train.cumMeters, sNow, train.reverseDir);
+                const travM = Math.abs(sNow - train.originArcM);
+                const etaMin = Math.max(1, Math.ceil((seg.tEnd - secOfDay) / 60));
+
+                return {
+                    active: true,
+                    phase: 'running',
+                    statusKey: 'running',
+                    statusLabel: '运行中',
+                    lat: pose.lat,
+                    lng: pose.lng,
+                    bearing: pose.bearing,
+                    traveledKm: travM / 1000.0,
+                    totalKm,
+                    sectionText: `${seg.fromStop.shortName} → ${seg.toStop.shortName} (${etaMin}分钟后到)`,
+                    currentStopIdx: -1,
+                    passedStopIdx: seg.fromIdx
+                };
+            }
+        }
+
+        return { active: false, statusKey: 'inactive', statusLabel: '不在运行时刻', reason: '不在运行时刻' };
+    }
+
+    // 创建持久化的列车时刻表弹窗 DOM 节点（仅创建一次，每秒仅局部更新文本与样式，绝不重置滚动条位置）
+    function createTrainPopupElement(train) {
+        const totalKm = (train.totalRunMeters / 1000.0).toFixed(1);
+        const wrapper = document.createElement('div');
+        wrapper.className = 'font-sans text-slate-800 select-none';
+        wrapper.setAttribute('data-train-popup', train.code);
+
+        const stopRowsHtml = train.stops.map((st, idx) => {
+            const arrTxt = st.arr || '始发';
+            const depTxt = st.dep || '终到';
+            const defaultRight = st.dwellMin ? `${st.dwellMin}分` : '-';
+            return `
+                <div data-stop-row="${idx}" class="grid grid-cols-12 items-center px-2 py-1.5 text-[11px] rounded text-slate-600">
+                    <div class="col-span-5 flex items-center gap-1.5 truncate">
+                        <span data-stop-dot="${idx}" class="w-2 h-2 rounded-full shrink-0 bg-slate-300"></span>
+                        <span class="truncate">${st.seq}. ${st.shortName}</span>
+                    </div>
+                    <div class="col-span-4 text-center font-mono text-[10.5px]">${arrTxt} / ${depTxt}</div>
+                    <div data-stop-state="${idx}" data-default-dwell="${defaultRight}" class="col-span-3 text-right">${defaultRight}</div>
+                </div>
+            `;
+        }).join('');
+
+        wrapper.innerHTML = `
+            <div class="bg-[#0f172a] text-white pl-3.5 pr-7 py-2.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="text-[13px] font-bold whitespace-nowrap truncate">${train.code} 次 · ${train.origin} → ${train.destination}</div>
+                    <div class="text-[10.5px] text-slate-300 mt-0.5 whitespace-nowrap">${train.lineName} · 全程 ${totalKm} km (${train.durationText})</div>
+                </div>
+                <span data-role="status-badge" class="text-[10.5px] bg-[#dc2626] text-white px-2 py-0.5 rounded font-bold whitespace-nowrap shrink-0">运行中</span>
+            </div>
+            <div class="p-3 space-y-2 bg-white">
+                <div class="flex items-center justify-between gap-2 text-[11px] bg-slate-50 px-2.5 py-1.5 rounded border border-slate-200/80">
+                    <span data-role="section-text" class="font-semibold text-slate-700 truncate">-</span>
+                    <span data-role="bj-clock" class="font-mono text-[10.5px] text-slate-500 shrink-0">--:--:--</span>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between text-[10.5px] text-slate-500 mb-1">
+                        <span data-role="dist-text">已行驶 0.0 km / ${totalKm} km</span>
+                        <span data-role="pct-text" class="font-semibold text-[#dc2626]">0.0%</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div data-role="pct-bar" class="h-full bg-[#dc2626] transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between text-[10.5px] text-slate-400 px-2 pb-1 border-b border-slate-100">
+                        <span>12306 停靠站序</span>
+                        <span>到点 / 开点</span>
+                        <span>状态</span>
+                    </div>
+                    <div data-role="stops-scroll" class="divide-y divide-slate-50 max-h-44 overflow-y-auto custom-scroll mt-0.5">${stopRowsHtml}</div>
+                </div>
+            </div>
+        `;
+
+        // 阻止在时刻表弹窗内滚轮滑动或点击时冒泡触发底层地图缩放/拖拽
+        if (typeof L !== 'undefined' && L.DomEvent) {
+            L.DomEvent.disableClickPropagation(wrapper);
+            L.DomEvent.disableScrollPropagation(wrapper);
+        }
+
+        return wrapper;
+    }
+
+    // 原地增量刷新已打开弹窗内的文字与状态样式，保持滚动容器 scrollTop 完全不变
+    function syncTrainPopupDOM(popupEl, train, state, bjTimeStr) {
+        if (!popupEl || !state || !state.active) return;
+
+        const pct = Math.min(100, Math.max(0, (state.traveledKm / state.totalKm) * 100)).toFixed(1);
+        const headerBadgeTxt = state.popupStatusLabel || state.statusLabel;
+        const statusBadge = popupEl.querySelector('[data-role="status-badge"]');
+        if (statusBadge) {
+            const nextBadgeCls = `text-[10.5px] px-2 py-0.5 rounded font-bold whitespace-nowrap shrink-0 ${getStatusBadgeClasses(state.statusKey, 'header')}`;
+            if (statusBadge.className !== nextBadgeCls) statusBadge.className = nextBadgeCls;
+            if (statusBadge.textContent !== headerBadgeTxt) statusBadge.textContent = headerBadgeTxt;
+        }
+
+        const popupSecTxt = state.popupSectionText || state.sectionText;
+        const secEl = popupEl.querySelector('[data-role="section-text"]');
+        if (secEl && secEl.textContent !== popupSecTxt) {
+            secEl.textContent = popupSecTxt;
+        }
+
+        const clkEl = popupEl.querySelector('[data-role="bj-clock"]');
+        if (clkEl && clkEl.textContent !== bjTimeStr) {
+            clkEl.textContent = bjTimeStr;
+        }
+
+        const distTxt = `已行驶 ${state.traveledKm.toFixed(1)} km / ${state.totalKm.toFixed(1)} km`;
+        const distEl = popupEl.querySelector('[data-role="dist-text"]');
+        if (distEl && distEl.textContent !== distTxt) {
+            distEl.textContent = distTxt;
+        }
+
+        const pctTxt = `${pct}%`;
+        const pctEl = popupEl.querySelector('[data-role="pct-text"]');
+        if (pctEl && pctEl.textContent !== pctTxt) {
+            pctEl.textContent = pctTxt;
+        }
+
+        const barEl = popupEl.querySelector('[data-role="pct-bar"]');
+        if (barEl && barEl.style.width !== pctTxt) {
+            barEl.style.width = pctTxt;
+        }
+
+        train.stops.forEach((st, idx) => {
+            const rowEl = popupEl.querySelector(`[data-stop-row="${idx}"]`);
+            const dotEl = popupEl.querySelector(`[data-stop-dot="${idx}"]`);
+            const stateEl = popupEl.querySelector(`[data-stop-state="${idx}"]`);
+            if (!rowEl || !dotEl || !stateEl) return;
+
+            let dotCls = 'w-2 h-2 rounded-full shrink-0 bg-slate-300';
+            let rowCls = 'grid grid-cols-12 items-center px-2 py-1.5 text-[11px] rounded text-slate-600';
+            let chipHtml = stateEl.getAttribute('data-default-dwell') || '-';
+
+            if (state.statusKey === 'waiting' && idx === 0) {
+                dotCls = 'w-2 h-2 rounded-full shrink-0 bg-sky-500 ring-2 ring-sky-200';
+                rowCls = 'grid grid-cols-12 items-center px-2 py-1.5 text-[11px] rounded bg-sky-50/90 text-slate-900 font-bold';
+                chipHtml = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-100 text-sky-700">待发车</span>';
+            } else if (state.statusKey === 'arrived' && idx === train.stops.length - 1) {
+                dotCls = 'w-2 h-2 rounded-full shrink-0 bg-emerald-600 ring-2 ring-emerald-200';
+                rowCls = 'grid grid-cols-12 items-center px-2 py-1.5 text-[11px] rounded bg-emerald-50/90 text-slate-900 font-bold';
+                chipHtml = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700">已到达</span>';
+            } else if (state.currentStopIdx === idx) {
+                dotCls = 'w-2 h-2 rounded-full shrink-0 bg-amber-500 ring-2 ring-amber-200';
+                rowCls = 'grid grid-cols-12 items-center px-2 py-1.5 text-[11px] rounded bg-amber-50/90 text-slate-900 font-bold';
+                chipHtml = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">当前停靠</span>';
+            } else if (idx <= state.passedStopIdx) {
+                dotCls = 'w-2 h-2 rounded-full shrink-0 bg-emerald-500';
+                rowCls = 'grid grid-cols-12 items-center px-2 py-1.5 text-[11px] rounded text-slate-400';
+                chipHtml = '<span class="text-[10px] text-emerald-600 font-medium">已过站</span>';
+            } else if (idx === state.passedStopIdx + 1 && state.phase === 'running') {
+                dotCls = 'w-2 h-2 rounded-full shrink-0 bg-[#dc2626] ring-2 ring-red-200';
+                rowCls = 'grid grid-cols-12 items-center px-2 py-1.5 text-[11px] rounded bg-red-50/70 text-slate-900 font-semibold';
+                chipHtml = '<span class="text-[10px] px-1.5 py-0.5 rounded bg-red-100 text-[#dc2626]">前方到站</span>';
+            }
+
+            if (dotEl.className !== dotCls) dotEl.className = dotCls;
+            if (rowEl.className !== rowCls) rowEl.className = rowCls;
+            if (stateEl._lastHtml !== chipHtml) {
+                stateEl.innerHTML = chipHtml;
+                stateEl._lastHtml = chipHtml;
+            }
+        });
+    }
+
+    function updateLiveTrainsOnMap() {
+        if (!map || !liveTrainLayerGroup) return;
+
+        const nowMs = getCurrentSimEpochMs();
+        const bj = epochToBeijingParts(nowMs);
+        const quickEl = document.getElementById('liveTrainQuickStatus');
+        const badgeEl = document.getElementById('liveTrainCountBadge');
+
+        syncSidebarTrainCardsLive(bj);
+
+        if (!showLiveTrains) {
+            Object.keys(liveTrainMarkers).forEach(code => {
+                liveTrainLayerGroup.removeLayer(liveTrainMarkers[code].marker);
+                delete liveTrainMarkers[code];
+            });
+            if (badgeEl) badgeEl.textContent = '已隐藏';
+            if (quickEl) quickEl.textContent = '实时列车图层已关闭，勾选上方选项即可恢复显示。';
+            return;
+        }
+
+        let activeCount = 0;
+        let primarySummaryHtml = '';
+
+        compiledTrains.forEach(train => {
+            const state = evaluateTrainStateAtSec(train, bj.secOfDay);
+            if (!state.active) {
+                if (liveTrainMarkers[train.code]) {
+                    liveTrainLayerGroup.removeLayer(liveTrainMarkers[train.code].marker);
+                    delete liveTrainMarkers[train.code];
+                }
+                if (train.code === 'G1') {
+                    primarySummaryHtml = `<div class="font-semibold text-slate-700">G1 当前不在运行时刻 (${bj.timeStr})</div><div class="text-slate-500 mt-0.5">运行时刻：${train.depTime}–${train.arrTime}（${formatSecHM(train.visibleStartSec)}–${formatSecHM(train.visibleEndSec)} 显示图标）。</div>`;
+                }
+                return;
+            }
+
+            activeCount++;
+            const badgeColorCls = getStatusBadgeClasses(state.statusKey, 'light');
+
+            if (train.code === 'G1') {
+                primarySummaryHtml = `<div class="flex items-center justify-between"><span class="font-bold text-slate-800">G1 · ${state.statusLabel}</span><span class="font-mono text-[10px] text-slate-500">${state.traveledKm.toFixed(0)} km</span></div><div class="text-slate-500 mt-0.5 truncate">${state.sectionText}</div>`;
+            }
+
+            let rec = liveTrainMarkers[train.code];
+            if (!rec) {
+                const html = `
+                    <div class="live-train-wrapper" data-train="${train.code}">
+                        <div class="live-train-callout">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[12px] font-extrabold text-slate-900">${train.code}</span>
+                                <span class="train-status-chip text-[10px] font-bold px-1.5 py-0.5 rounded border ${badgeColorCls}">${state.statusLabel}</span>
+                            </div>
+                            <div class="text-[10.5px] font-medium text-slate-700 leading-snug mt-0.5">${train.origin} ${train.depTime} - ${train.destination} ${train.arrTime}</div>
+                            <div class="train-sec-line text-[9.5px] text-slate-500 leading-tight mt-0.5">${state.sectionText}</div>
+                        </div>
+                        <svg class="live-train-arrow-svg" viewBox="0 0 28 28" style="transform: rotate(${state.bearing.toFixed(1)}deg);">
+                            <polygon points="14,2 25,25 14,19.2 3,25" fill="#ffffff" stroke="#ffffff" stroke-width="3.6" stroke-linejoin="round" />
+                            <polygon points="14,2.5 24.5,24.5 14,19 3.5,24.5" fill="#ffffff" stroke="#dc2626" stroke-width="2.5" stroke-linejoin="round" />
+                            <polygon points="14,4.8 18.5,14.5 14,12.5 9.5,14.5" fill="#dc2626" />
+                        </svg>
+                    </div>
+                `;
+                const icon = L.divIcon({
+                    className: '',
+                    html,
+                    iconSize: [30, 30],
+                    iconAnchor: [15, 15],
+                    popupAnchor: [0, -90]
+                });
+                const marker = L.marker([state.lat, state.lng], {
+                    icon,
+                    pane: 'liveTrainPane',
+                    zIndexOffset: 2000
+                });
+
+                const popupEl = createTrainPopupElement(train);
+                syncTrainPopupDOM(popupEl, train, state, bj.timeStr);
+
+                marker.bindPopup(popupEl, { maxWidth: 310, autoPan: false });
+                marker.on('popupopen', () => {
+                    const curBj = epochToBeijingParts(getCurrentSimEpochMs());
+                    const curSt = evaluateTrainStateAtSec(train, curBj.secOfDay);
+                    syncTrainPopupDOM(popupEl, train, curSt, curBj.timeStr);
+                });
+                marker.on('click', (ev) => {
+                    L.DomEvent.stopPropagation(ev);
+                    const curBj = epochToBeijingParts(getCurrentSimEpochMs());
+                    const curSt = evaluateTrainStateAtSec(train, curBj.secOfDay);
+                    if (curSt.active) {
+                        const targetZ = Math.max(map.getZoom(), 9);
+                        map.flyTo([curSt.lat, curSt.lng], Math.min(BASE_MAX_ZOOM[currentBaseMap] || 13, targetZ), {
+                            duration: 0.9,
+                            easeLinearity: 0.25
+                        });
+                        setTimeout(() => marker.openPopup(), 920);
+                    }
+                });
+
+                liveTrainLayerGroup.addLayer(marker);
+                liveTrainMarkers[train.code] = { marker, popupEl };
+            } else {
+                rec.marker.setLatLng([state.lat, state.lng]);
+                const rootEl = rec.marker.getElement();
+                if (rootEl) {
+                    const svgEl = rootEl.querySelector('.live-train-arrow-svg');
+                    if (svgEl) svgEl.style.transform = `rotate(${state.bearing.toFixed(1)}deg)`;
+                    const chipEl = rootEl.querySelector('.train-status-chip');
+                    if (chipEl) {
+                        const nextChipCls = `train-status-chip text-[10px] font-bold px-1.5 py-0.5 rounded border ${badgeColorCls}`;
+                        if (chipEl.className !== nextChipCls) chipEl.className = nextChipCls;
+                        if (chipEl.textContent !== state.statusLabel) chipEl.textContent = state.statusLabel;
+                    }
+                    const secEl = rootEl.querySelector('.train-sec-line');
+                    if (secEl && secEl.textContent !== state.sectionText) {
+                        secEl.textContent = state.sectionText;
+                    }
+                }
+                if (rec.marker.isPopupOpen()) {
+                    syncTrainPopupDOM(rec.popupEl, train, state, bj.timeStr);
+                }
+            }
+
+            if (followTrainCode === train.code && !isFlyingToStation) {
+                map.panTo([state.lat, state.lng], { animate: true, duration: 0.85 });
+            }
+        });
+
+        if (badgeEl) {
+            badgeEl.textContent = activeCount > 0 ? `显示 ${activeCount} 列` : '0 列显示';
+        }
+        if (quickEl && primarySummaryHtml) {
+            quickEl.innerHTML = primarySummaryHtml;
+        }
+    }
+
+    function updateBeijingClockUI() {
+        const nowMs = getCurrentSimEpochMs();
+        const bj = epochToBeijingParts(nowMs);
+
+        const pillTime = document.getElementById('pillTimeText');
+        const pillDate = document.getElementById('pillDateText');
+        const pillDot = document.getElementById('pillModeDot');
+        if (pillTime) pillTime.textContent = bj.timeStr;
+        if (pillDate) pillDate.textContent = bj.dateStr;
+
+        const yEl = document.getElementById('tcYearVal');
+        const mEl = document.getElementById('tcMonthVal');
+        const dEl = document.getElementById('tcDayVal');
+        const hEl = document.getElementById('tcHourVal');
+        const minEl = document.getElementById('tcMinVal');
+        const sEl = document.getElementById('tcSecVal');
+        if (yEl) yEl.textContent = bj.year;
+        if (mEl) mEl.textContent = pad2(bj.month);
+        if (dEl) dEl.textContent = pad2(bj.day);
+        if (hEl) hEl.textContent = pad2(bj.hour);
+        if (minEl) minEl.textContent = pad2(bj.minute);
+        if (sEl) sEl.textContent = pad2(bj.second);
+
+        const slider = document.getElementById('dayTimeSlider');
+        if (slider && document.activeElement !== slider) {
+            slider.value = bj.secOfDay;
+        }
+
+        const modeDot = document.getElementById('timeModeDot');
+        const modeLbl = document.getElementById('timeModeLabel');
+        const rateLbl = document.getElementById('timeRateReadout');
+        const playIcon = document.getElementById('iconClockPlayPause');
+
+        if (!isClockRunning) {
+            if (pillDot) pillDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 inline-block';
+            if (modeDot) modeDot.className = 'w-2 h-2 rounded-full bg-amber-400 inline-block';
+            if (modeLbl) modeLbl.textContent = '北京时间 (UTC+8) · 已暂停';
+            if (rateLbl) rateLbl.textContent = '已暂停';
+            if (playIcon) playIcon.className = 'fa-solid fa-play text-[15px] text-amber-300';
+        } else if (isRealtimeSync) {
+            if (pillDot) pillDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block';
+            if (modeDot) modeDot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
+            if (modeLbl) modeLbl.textContent = '北京时间 (UTC+8) · 实时同步';
+            if (rateLbl) rateLbl.textContent = '1s/s 实时走表';
+            if (playIcon) playIcon.className = 'fa-solid fa-pause text-[15px]';
+        } else {
+            if (pillDot) pillDot.className = 'w-1.5 h-1.5 rounded-full bg-sky-400 inline-block';
+            if (modeDot) modeDot.className = 'w-2 h-2 rounded-full bg-sky-400 inline-block';
+            if (modeLbl) modeLbl.textContent = '北京时间 (UTC+8) · 自定义时刻走表中';
+            if (rateLbl) rateLbl.textContent = '1s/s 秒针走表中';
+            if (playIcon) playIcon.className = 'fa-solid fa-pause text-[15px]';
+        }
+    }
+
+    function setManualBeijingEpoch(targetEpochMs) {
+        // 手动切换到任意时间时，强制保持秒针继续走动 (isClockRunning = true)，每 1s 实时推进列车位置
+        simTimeOffsetMs = targetEpochMs - Date.now();
+        isRealtimeSync = false;
+        isClockRunning = true;
+        pausedEpochMs = null;
+        updateBeijingClockUI();
+        updateLiveTrainsOnMap();
+    }
+
+    function stepBeijingTime(field, delta) {
+        const bj = epochToBeijingParts(getCurrentSimEpochMs());
+        let { year, month, day, hour, minute, second } = bj;
+        if (field === 'year') year += delta;
+        else if (field === 'month') month += delta;
+        else if (field === 'day') day += delta;
+        else if (field === 'hour') hour += delta;
+        else if (field === 'minute') minute += delta;
+        else if (field === 'second') second += delta;
+        setManualBeijingEpoch(beijingPartsToEpochMs(year, month, day, hour, minute, second));
+    }
+
+    function onDaySliderInput(secVal) {
+        const s = Number(secVal);
+        const bj = epochToBeijingParts(getCurrentSimEpochMs());
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const sec = Math.floor(s % 60);
+        const slider = document.getElementById('dayTimeSlider');
+        if (slider) slider.value = s;
+        setManualBeijingEpoch(beijingPartsToEpochMs(bj.year, bj.month, bj.day, h, m, sec));
+    }
+
+    function jumpToTimeOfDay(hmsStr, flyToG1 = false) {
+        if (currentYear < 2011) setYear(2026);
+        const [h, m, s] = hmsStr.split(':').map(Number);
+        const bj = epochToBeijingParts(getCurrentSimEpochMs());
+        setManualBeijingEpoch(beijingPartsToEpochMs(bj.year, bj.month, bj.day, h || 0, m || 0, s || 0));
+        if (flyToG1) {
+            focusLiveTrain('G1');
+        }
+    }
+
+    function resetToBeijingRealTime() {
+        simTimeOffsetMs = 0;
+        isRealtimeSync = true;
+        isClockRunning = true;
+        pausedEpochMs = null;
+        updateBeijingClockUI();
+        updateLiveTrainsOnMap();
+    }
+
+    function toggleClockPlayPause() {
+        if (isClockRunning) {
+            pausedEpochMs = getCurrentSimEpochMs();
+            isClockRunning = false;
+        } else {
+            if (pausedEpochMs !== null) {
+                simTimeOffsetMs = pausedEpochMs - Date.now();
+                isRealtimeSync = Math.abs(simTimeOffsetMs) < 1500;
+            }
+            pausedEpochMs = null;
+            isClockRunning = true;
+        }
+        updateBeijingClockUI();
+        updateLiveTrainsOnMap();
+    }
+
+    function toggleTimeControlPanel(forceState) {
+        const panel = document.getElementById('timeControlPanel');
+        if (!panel) return;
+        const shouldOpen = typeof forceState === 'boolean' ? forceState : panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !shouldOpen);
+    }
+
+    function toggleLiveTrainLayer(checked) {
+        showLiveTrains = checked;
+        updateLiveTrainsOnMap();
+    }
+
+    function toggleFollowTrain(code) {
+        followTrainCode = followTrainCode === code ? null : code;
+        const btn = document.getElementById('btnFollowG1');
+        if (btn) {
+            if (followTrainCode === code) {
+                btn.textContent = '视角跟随: 开';
+                btn.className = 'text-[10.5px] px-2 py-0.5 rounded bg-[#dc2626] text-white border border-red-500 transition font-semibold';
+                focusLiveTrain(code);
+            } else {
+                btn.textContent = '视角跟随: 关';
+                btn.className = 'text-[10.5px] px-2 py-0.5 rounded bg-slate-700/80 hover:bg-slate-600 text-slate-200 border border-slate-600 transition';
+            }
+        }
+    }
+
+    function focusLiveTrain(code) {
+        const train = compiledTrains.find(t => t.code === code);
+        if (!train || !map) return;
+        if (!showLiveTrains) {
+            showLiveTrains = true;
+            const chk = document.getElementById('chkLiveTrains');
+            if (chk) chk.checked = true;
+            updateLiveTrainsOnMap();
+        }
+        const state = evaluateTrainStateAtSec(train, epochToBeijingParts(getCurrentSimEpochMs()).secOfDay);
+        if (state.active) {
+            hideMapNotice();
+            const targetZ = Math.max(map.getZoom(), 9);
+            map.flyTo([state.lat, state.lng], Math.min(BASE_MAX_ZOOM[currentBaseMap] || 13, targetZ), {
+                duration: 1.0,
+                easeLinearity: 0.25
+            });
+            setTimeout(() => {
+                const rec = liveTrainMarkers[code];
+                if (rec && rec.marker) rec.marker.openPopup();
+            }, 1050);
+        }
+    }
+
+    // 左侧“车次信息”列表点击处理：若在展示时段内则平滑飞跃定位至当前列车坐标；否则提示不在运行时刻
+    function locateTrainFromSidebar(code) {
+        const train = compiledTrains.find(t => t.code === code);
+        if (!train || !map) return;
+
+        if (currentYear < train.minYear) {
+            showMapNotice(`${train.code} 次所经 ${train.lineName} 于 ${train.minYear} 年开通，当前历史年份 (${currentYear}) 尚未通车。`);
+            return;
+        }
+
+        const bj = epochToBeijingParts(getCurrentSimEpochMs());
+        const state = evaluateTrainStateAtSec(train, bj.secOfDay);
+        if (!state.active) {
+            showMapNotice(`${train.code} 次当前不在运行时刻（当前北京时间 ${bj.timeStr}；运行时刻 ${train.depTime}–${train.arrTime}，发车前10分钟 ${formatSecHM(train.visibleStartSec)} 至终到后10分钟 ${formatSecHM(train.visibleEndSec)} 显示在地图上）。`);
+            return;
+        }
+
+        focusLiveTrain(code);
+    }
+
+    function jumpAndFocusG1Demo() {
+        if (currentYear < 2011) setYear(2026);
+        const train = compiledTrains.find(t => t.code === 'G1');
+        if (!train) return;
+        const curSec = epochToBeijingParts(getCurrentSimEpochMs()).secOfDay;
+        const curState = evaluateTrainStateAtSec(train, curSec);
+        if (!curState.active) {
+            jumpToTimeOfDay('09:00:00', false);
+            toggleTimeControlPanel(true);
+        }
+        focusLiveTrain('G1');
+    }
+
+    function initLiveTrainSystem() {
+        liveTrainLayerGroup = L.layerGroup().addTo(map);
+        if (compiledTrains.length === 0) {
+            compileTrainDefinitions();
+        }
+        updateBeijingClockUI();
+        updateLiveTrainsOnMap();
+
+        if (liveClockTimer) clearInterval(liveClockTimer);
+        // 每 1 秒精准刷新北京时间与全图列车空间位置及运行状态
+        liveClockTimer = setInterval(() => {
+            updateBeijingClockUI();
+            if (isClockRunning) {
+                updateLiveTrainsOnMap();
+            }
+        }, 1000);
     }
 
     window.addEventListener('DOMContentLoaded', initMap);
