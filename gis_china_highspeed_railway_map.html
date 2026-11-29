@@ -197,8 +197,8 @@
             transform: scale(1.28);
         }
 
-        /* 实时列车方向三角标号与悬浮信息牌 */
-        .live-train-wrapper {
+        /* 实时列车方向三角标号（独立顶层窗格 z=692）与防重叠悬浮信息牌（次顶层窗格 z=682） */
+        .live-train-icon-box {
             position: relative;
             width: 30px;
             height: 30px;
@@ -214,16 +214,34 @@
             transform-origin: 50% 50%;
             transition: transform 0.85s linear;
         }
-        .live-train-wrapper:hover .live-train-arrow-svg {
-            filter: drop-shadow(0 0 6px rgba(220, 38, 38, 0.7));
+        .live-train-icon-box:hover .live-train-arrow-svg,
+        .live-train-icon-box.is-highlighted .live-train-arrow-svg {
+            filter: drop-shadow(0 0 6px rgba(220, 38, 38, 0.78));
+        }
+        .live-train-label-root {
+            position: relative;
+            width: 0;
+            height: 0;
+            pointer-events: none;
+        }
+        .live-train-leader-svg {
+            position: absolute;
+            left: -280px;
+            top: -190px;
+            width: 560px;
+            height: 380px;
+            overflow: visible;
+            pointer-events: none;
+            z-index: 1;
         }
         .live-train-callout {
+            display: none;
             position: absolute;
-            bottom: 32px;
-            left: 50%;
-            transform: translateX(-50%);
-            background: rgba(255, 255, 255, 0.97);
-            border: 1px solid rgba(51, 65, 85, 0.42);
+            left: 0;
+            top: 0;
+            z-index: 2;
+            background: #ffffff;
+            border: 1px solid rgba(51, 65, 85, 0.48);
             border-radius: 6px;
             padding: 4px 8px;
             white-space: nowrap;
@@ -231,21 +249,41 @@
             pointer-events: auto;
             cursor: pointer;
             font-variant-numeric: tabular-nums;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s ease, box-shadow 0.15s ease;
         }
-        .live-train-callout:hover {
+        .live-train-callout:hover,
+        .live-train-label-root.is-highlighted .live-train-callout {
             border-color: #dc2626;
-            box-shadow: 0 6px 16px rgba(220, 38, 38, 0.25);
+            box-shadow: 0 6px 16px rgba(220, 38, 38, 0.26);
         }
-        .live-train-callout::after {
-            content: '';
+        .live-train-mini-tag {
+            display: none;
             position: absolute;
-            top: 100%;
-            left: 50%;
-            transform: translateX(-50%);
-            border-width: 5px;
-            border-style: solid;
-            border-color: rgba(51, 65, 85, 0.42) transparent transparent transparent;
+            left: 0;
+            top: 0;
+            z-index: 2;
+            background: rgba(15, 23, 42, 0.88);
+            color: #ffffff;
+            font-size: 9.5px;
+            font-weight: 700;
+            line-height: 1.2;
+            padding: 1.5px 4.5px;
+            border-radius: 3px;
+            white-space: nowrap;
+            pointer-events: auto;
+            cursor: pointer;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease;
+        }
+        .live-train-mini-tag:hover {
+            background: #dc2626;
+        }
+        .live-train-label-root.mode-full .live-train-callout {
+            display: block;
+        }
+        .live-train-label-root.mode-mini .live-train-mini-tag {
+            display: block;
         }
 
         /* 右下角实时北京时间胶囊与可展开时间控制器 */
@@ -353,11 +391,11 @@
         <div class="grid grid-cols-3 divide-x divide-slate-200 border-b border-slate-200 bg-white shrink-0 min-w-[350px]">
             <div class="py-2.5 px-2 text-center">
                 <div class="text-[11px] text-slate-400 font-medium">已开通线路</div>
-                <div id="statLinesCount" class="text-[14px] font-bold text-slate-800 mt-0.5">248 条</div>
+                <div id="statLinesCount" class="text-[14px] font-bold text-slate-800 mt-0.5">251 条</div>
             </div>
             <div class="py-2.5 px-2 text-center">
                 <div class="text-[11px] text-slate-400 font-medium">沿线车站</div>
-                <div id="statStationsCount" class="text-[14px] font-bold text-slate-800 mt-0.5">1617 座</div>
+                <div id="statStationsCount" class="text-[14px] font-bold text-slate-800 mt-0.5">1625 座</div>
             </div>
             <div class="py-2.5 px-2 text-center">
                 <div class="text-[11px] text-slate-400 font-medium">跨越省市</div>
@@ -407,7 +445,7 @@
                     id="stationSearchInput"
                     type="text"
                     oninput="handleSearchInput(this.value)"
-                    placeholder="搜索车站、省份、线路或车次 (如: 南京南、G1)..."
+                    placeholder="搜索车站、省份、线路或车次 (如: 南京南、G1、G98)..."
                     class="w-full pl-8 pr-7 py-1.5 bg-slate-100/90 border border-slate-200/90 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#dc2626] transition"
                 />
                 <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">
@@ -542,21 +580,31 @@
                 <div class="flex items-center justify-between text-xs font-bold text-slate-700">
                     <span class="flex items-center gap-1.5">
                         <i class="fa-solid fa-location-arrow text-[#dc2626]"></i>
-                        <span>高铁实时追踪运行图</span>
+                        <span>高铁实时追踪 (G1–G100)</span>
                     </span>
                     <span id="liveTrainCountBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-red-50 text-[#dc2626] border border-red-200">0 列显示</span>
                 </div>
-                <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer hover:text-slate-900">
-                    <input type="checkbox" id="chkLiveTrains" checked onchange="toggleLiveTrainLayer(this.checked)" class="rounded text-[#dc2626] focus:ring-0 w-3.5 h-3.5" />
-                    <span>显示列车位置标号与信息牌</span>
-                </label>
+                <div class="space-y-1.5">
+                    <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer hover:text-slate-900">
+                        <input type="checkbox" id="chkTrainModeOff" onchange="setLiveTrainDisplayMode('off')" class="rounded text-[#dc2626] focus:ring-0 w-3.5 h-3.5" />
+                        <span>关闭车次显示</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer hover:text-slate-900">
+                        <input type="checkbox" id="chkTrainModeMini" onchange="setLiveTrainDisplayMode('mini')" class="rounded text-[#dc2626] focus:ring-0 w-3.5 h-3.5" />
+                        <span>只显示列车标号</span>
+                    </label>
+                    <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer hover:text-slate-900">
+                        <input type="checkbox" id="chkTrainModeAuto" checked onchange="setLiveTrainDisplayMode('auto')" class="rounded text-[#dc2626] focus:ring-0 w-3.5 h-3.5" />
+                        <span>自动展开全量信息牌</span>
+                    </label>
+                </div>
                 <div id="liveTrainQuickStatus" class="text-[10.5px] text-slate-600 bg-slate-50 rounded-md px-2 py-1.5 border border-slate-200/80 leading-snug">
                     载入列车运行状态...
                 </div>
                 <div class="grid grid-cols-2 gap-1.5">
-                    <button onclick="jumpAndFocusG1Demo()" class="py-1 px-2 text-[11px] font-semibold rounded-md bg-[#dc2626] hover:bg-red-700 text-white transition flex items-center justify-center gap-1">
+                    <button onclick="openTrainTabOrDemo()" class="py-1 px-2 text-[11px] font-semibold rounded-md bg-[#dc2626] hover:bg-red-700 text-white transition flex items-center justify-center gap-1">
                         <i class="fa-solid fa-crosshairs text-[10px]"></i>
-                        <span>追踪 G1 列车</span>
+                        <span>车次追踪演示</span>
                     </button>
                     <button onclick="toggleTimeControlPanel(true)" class="py-1 px-2 text-[11px] font-semibold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition flex items-center justify-center gap-1">
                         <i class="fa-regular fa-clock text-[10px]"></i>
@@ -567,14 +615,14 @@
         </div>
 
         <!-- 可展开日期/时间精确控制器 (右下角时间胶囊上方弹出) -->
-        <div id="timeControlPanel" class="time-control-panel hidden absolute bottom-[82px] right-4 z-30 w-[416px] rounded-xl p-4 text-white select-none">
+        <div id="timeControlPanel" class="time-control-panel hidden absolute bottom-[82px] right-4 z-30 w-[420px] rounded-xl p-4 text-white select-none">
             <div class="flex items-center justify-between text-[11px] text-slate-300 mb-2.5 pb-2 border-b border-slate-700/70">
                 <div class="flex items-center gap-1.5">
                     <span id="timeModeDot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
                     <span id="timeModeLabel" class="font-semibold text-slate-200">北京时间 (UTC+8) · 实时同步</span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button id="btnFollowG1" onclick="toggleFollowTrain('G1')" class="text-[10.5px] px-2 py-0.5 rounded bg-slate-700/80 hover:bg-slate-600 text-slate-200 border border-slate-600 transition">
+                    <button id="btnFollowTrain" onclick="toggleFollowFocusedTrain()" class="text-[10.5px] px-2 py-0.5 rounded bg-slate-700/80 hover:bg-slate-600 text-slate-200 border border-slate-600 transition">
                         视角跟随: 关
                     </button>
                     <button onclick="toggleTimeControlPanel(false)" title="收起时间面板" class="text-slate-400 hover:text-white px-1">
@@ -638,35 +686,30 @@
                 </div>
             </div>
 
-            <!-- 全天 24 小时进度滑块 (标出 G1 显示窗口 06:20–11:34) -->
+            <!-- 全天 24 小时进度滑块 -->
             <div class="mt-3">
                 <div class="day-progress-track" title="拖动快速切换全天任意时刻（秒针持续走动）">
-                    <!-- G1 显示时段高亮色带 (06:20=26.39% ~ 11:34=48.19%) -->
-                    <div class="absolute top-0 bottom-0 rounded-xs pointer-events-none" style="left: 26.39%; width: 21.80%; background: rgba(239, 68, 68, 0.28); border-left: 1px solid rgba(248, 113, 113, 0.65); border-right: 1px solid rgba(248, 113, 113, 0.65);"></div>
                     <input
                         id="dayTimeSlider"
                         type="range"
                         min="0"
                         max="86399"
-                        value="32400"
+                        value="34200"
                         oninput="onDaySliderInput(this.value)"
                         class="day-progress-slider"
                     />
                 </div>
-                <div class="flex items-center justify-between text-[10.5px] text-slate-400 mt-1.5 px-0.5">
-                    <span id="timeSubHint">红色色带：G1 显示时段 06:20–11:34 (运行 06:30–11:24)</span>
+                <div class="flex items-center justify-end text-[10.5px] text-slate-400 mt-1.5 px-0.5">
                     <span id="timeRateReadout" class="text-sky-300 font-medium">1s/s 实时走表</span>
                 </div>
             </div>
 
-            <!-- G1 三种状态与关键时刻快捷跳转栏 -->
-            <div class="mt-2.5 pt-2 border-t border-slate-700/70 flex flex-wrap items-center gap-1.5 text-[10.5px]">
-                <span class="text-slate-400 mr-0.5">G1 快捷时刻:</span>
-                <button onclick="jumpToTimeOfDay('06:25:00', true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-600/80 text-slate-200 border border-slate-700 transition">06:25 待发车</button>
-                <button onclick="jumpToTimeOfDay('06:31:00', true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-red-600/80 text-slate-200 border border-slate-700 transition">06:31 始发出站</button>
-                <button onclick="jumpToTimeOfDay('09:15:00', true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-red-600/80 text-slate-200 border border-slate-700 transition">09:15 运行中</button>
-                <button onclick="jumpToTimeOfDay('10:14:00', true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-red-600/80 text-slate-200 border border-slate-700 transition">10:14 停南京南</button>
-                <button onclick="jumpToTimeOfDay('11:28:00', true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-emerald-600/80 text-slate-200 border border-slate-700 transition">11:28 已到达</button>
+            <!-- 底部操作：仅保留一键恢复当前北京时间 -->
+            <div class="mt-2.5 pt-2.5 border-t border-slate-700/70">
+                <button onclick="resetToBeijingRealTime()" class="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-emerald-600/85 text-slate-100 border border-slate-600/90 hover:border-emerald-400 transition text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-clock-rotate-left text-[11px]"></i>
+                    <span>一键恢复当前北京时间</span>
+                </button>
             </div>
         </div>
 
@@ -706,10 +749,11 @@
     };
 
     // ============================================================================
-    // 2. 2009–2026 全国高速铁路/客运专线/城际与联络线清单 (共 248 条)
+    // 2. 2009–2026 全国高速铁路/客运专线/城际与联络线清单 (共 251 条)
     // ============================================================================
     const ALL_LINES = [
         // 2008-2009 开通
+        { id: 'qinshen', name: '秦沈客运专线 (京哈铁路秦沈段)', year: 2009, openDate: '2003年10月12日', isSpur: false, desc: '中国首条时速200–250公里高速铁路试验与客运专线，连接秦皇岛、葫芦岛北、锦州南、盘锦北至沈阳北' },
         { id: 'hening', name: '合宁铁路 (沪汉蓉通道)', year: 2009, openDate: '2008年04月18日', isSpur: false, desc: '合肥至南京客运专线，沪汉蓉快速客运通道首通段' },
         { id: 'jingjin', name: '京津城际铁路', year: 2009, openDate: '2008年08月01日', isSpur: false, desc: '中国首条时速350公里高速铁路（北京南—天津—滨海）' },
         { id: 'jiaoji', name: '胶济客运专线', year: 2009, openDate: '2008年12月21日', isSpur: false, desc: '济南至青岛客运专线，横贯山东半岛' },
@@ -791,6 +835,7 @@
         { id: 'jinbao', name: '津保铁路', year: 2015, openDate: '2015年12月28日', isSpur: false, desc: '天津西经霸州西、白洋淀至保定/保定东，实现京广、京沪、京津、津秦四条高铁互联互通' },
         { id: 'hainanxi', name: '海南西环高速铁路 (环岛高铁西段)', year: 2015, openDate: '2015年12月30日', isSpur: false, desc: '海口东/海口经临高南、白马井、东方至三亚，与东环高铁合拢成全球首条热带海岛环形高铁' },
         { id: 'zhengji', name: '郑机城际铁路 (郑州东—新郑机场段)', year: 2015, openDate: '2015年12月31日', isSpur: false, desc: '郑州东直通新郑国际机场地下综合换乘中心，中原城市群核心空铁联运城际干线' },
+        { id: 'beijing_bjn_spur', name: '京沪高铁北京站联络线 (北京—北京南)', year: 2015, openDate: '2015年03月20日', isSpur: true, desc: '连接北京站与北京南站京沪高铁咽喉的跨站联络通道，承担北京站始发终到京沪复兴号标杆列车运行' },
 
         // 2016 开通
         { id: 'guangfozhao', name: '广佛肇城际铁路', year: 2016, openDate: '2016年03月30日', isSpur: false, desc: '佛山西经三水北、四会至肇庆，珠三角城际轨道交通广佛肇干线' },
@@ -909,6 +954,7 @@
         { id: 'jilai', name: '济莱高速铁路', year: 2022, openDate: '2022年12月30日', isSpur: false, desc: '济南东经历城、章丘南、雪野、莱芜北至钢城，全国首条市域内350km/h高速铁路' },
         { id: 'xingquan_2022', name: '兴泉铁路 (清流—泉州段全线贯通)', year: 2022, openDate: '2022年12月30日', isSpur: false, desc: '清流经明溪、三元西、永安南、大田北、德化、永春、安溪东、南安北至泉州开行复兴号动车，兴泉铁路全线贯通' },
         { id: 'cq_donghuan', name: '重庆铁路枢纽东环线 (复兴号城际快铁)', year: 2022, openDate: '2022年12月30日', isSpur: false, desc: '串联重庆西、珞璜南、珞璜东、迎龙、龙兴、统景、古路、水土及重庆北—江北机场支线，开行复兴号城际动车组' },
+        { id: 'huangdong_spur', name: '胶济客专至济青高铁黄东联络线 (黄台联络线)', year: 2022, openDate: '2022年11月16日', isSpur: true, desc: '自济青高铁济南东站西咽喉引出，上跨工业北路沿大辛河折向西南接入胶济客专黄台站东咽喉，直通大明湖站与济南站，实现济南三大高铁客运站互联互通。' },
 
         // 2023 开通
         { id: 'qingzang_xg', name: '青藏铁路 (西格段复兴号动车)', year: 2023, openDate: '2023年07月01日', isSpur: false, desc: '西宁经湟源、海晏、乌兰、德令哈至格尔木提质改造开行160km/h高原复兴号动车组，复兴号首次驶上青藏铁路' },
@@ -1164,7 +1210,7 @@
         { name: '盛泽站', province: '江苏省', lat: 30.90947, lng: 120.56409, isHub: false, year: 2024, openDate: '2024年12月26日', lines: ['husuhu'], desc: '沪苏湖高速铁路沿线客运站' },
 
         // 北京市
-        { name: '北京南站', province: '北京市', lat: 39.86341, lng: 116.37248, isHub: true, capitalCity: '北京', capitalRank: 1, year: 2009, openDate: '2008年08月01日', lines: ['jingjin', 'jinghu'], desc: '京沪高速铁路、京津城际铁路始发特等枢纽站' },
+        { name: '北京南站', province: '北京市', lat: 39.86341, lng: 116.37248, isHub: true, capitalCity: '北京', capitalRank: 1, year: 2009, openDate: '2008年08月01日', lines: ['jingjin', 'jinghu', 'beijing_bjn_spur'], desc: '京沪高速铁路、京津城际铁路始发特等枢纽站' },
         { name: '亦庄站', province: '北京市', lat: 39.81175, lng: 116.59627, isHub: false, year: 2009, openDate: '2008年08月01日', lines: ['jingjin'], desc: '京津城际铁路沿线车站' },
         { name: '北京西站', province: '北京市', lat: 39.89338, lng: 116.31510, isHub: true, capitalCity: '北京', capitalRank: 2, year: 2012, openDate: '2012年12月26日', lines: ['jingshi_shizheng', 'jingxiong_2019'], desc: '京广高速铁路始发枢纽站' },
         { name: '北京大兴站', province: '北京市', lat: 39.71934, lng: 116.32255, isHub: false, year: 2019, openDate: '2019年09月26日', lines: ['jingxiong_2019'], desc: '京雄城际铁路沿线客运站' },
@@ -1177,7 +1223,7 @@
         { name: '顺义西站', province: '北京市', lat: 40.17882, lng: 116.48514, isHub: false, year: 2021, openDate: '2021年01月22日', lines: ['jingha_jc'], desc: '京哈高速铁路沿线客运站' },
         { name: '怀柔南站', province: '北京市', lat: 40.27720, lng: 116.69887, isHub: false, year: 2021, openDate: '2021年01月22日', lines: ['jingha_jc'], desc: '京哈高速铁路沿线客运站' },
         { name: '密云站', province: '北京市', lat: 40.35098, lng: 116.84515, isHub: false, year: 2021, openDate: '2021年01月22日', lines: ['jingha_jc'], desc: '京哈高速铁路沿线客运站' },
-        { name: '北京站', province: '北京市', lat: 39.90104, lng: 116.42105, isHub: true, capitalCity: '北京', capitalRank: 6, year: 2022, openDate: '2022年12月30日', lines: ['jingtang_jingbin'], desc: '京唐城际与京滨城际铁路沿线客运站' },
+        { name: '北京站', province: '北京市', lat: 39.90104, lng: 116.42105, isHub: true, capitalCity: '北京', capitalRank: 6, year: 2022, openDate: '2022年12月30日', lines: ['jingtang_jingbin', 'beijing_bjn_spur'], desc: '京唐城际与京滨城际铁路沿线客运站' },
         { name: '北京丰台站', province: '北京市', lat: 39.84881, lng: 116.29055, isHub: true, capitalCity: '北京', capitalRank: 5, year: 2022, openDate: '2022年06月20日', lines: ['jingshi_shizheng'], desc: '亚洲最大铁路客站之一，京广高铁北京始发特等枢纽站' },
         { name: '礼贤站', province: '北京市', lat: 39.55498, lng: 116.43161, isHub: false, year: 2024, openDate: '2024年12月28日', lines: ['huaixing_lx'], desc: '怀兴城际铁路沿线客运站' },
         { name: '北京通州站', province: '北京市', lat: 39.90908, lng: 116.69912, isHub: true, capitalCity: '北京', capitalRank: 7, year: 2025, openDate: '2025年12月30日', lines: ['jingtang_tz'], desc: '京唐城际铁路沿线客运站' },
@@ -1197,7 +1243,7 @@
         { name: '北辰站', province: '天津市', lat: 39.27307, lng: 117.26820, isHub: false, year: 2022, openDate: '2022年12月30日', lines: ['jingtang_jingbin'], desc: '京唐城际与京滨城际铁路沿线客运站' },
 
         // 山东省
-        { name: '济南站', province: '山东省', lat: 36.67096, lng: 116.98511, isHub: true, capitalCity: '济南', capitalRank: 2, year: 2009, openDate: '2008年12月21日', lines: ['jiaoji', 'jinan_spur', 'jizheng_jp'], desc: '胶济客运专线始发枢纽站' },
+        { name: '济南站', province: '山东省', lat: 36.67096, lng: 116.98511, isHub: true, capitalCity: '济南', capitalRank: 2, year: 2009, openDate: '2008年12月21日', lines: ['jiaoji', 'jinan_spur', 'jizheng_jp', 'huangdong_spur'], desc: '胶济客运专线始发枢纽站' },
         { name: '大明湖站', province: '山东省', lat: 36.68146, lng: 117.02186, isHub: false, year: 2009, openDate: '2008年12月21日', lines: ['jiaoji'], desc: '胶济客运专线沿线客运站' },
         { name: '章丘站', province: '山东省', lat: 36.72139, lng: 117.49356, isHub: false, year: 2009, openDate: '2008年12月21日', lines: ['jiaoji'], desc: '胶济客运专线沿线客运站' },
         { name: '周村东站', province: '山东省', lat: 36.76640, lng: 117.91164, isHub: false, year: 2009, openDate: '2008年12月21日', lines: ['jiaoji'], desc: '胶济客运专线沿线客运站' },
@@ -1234,7 +1280,7 @@
         { name: '平原东站', province: '山东省', lat: 37.21711, lng: 116.57589, isHub: false, year: 2017, openDate: '2017年12月28日', lines: ['shiji'], desc: '石济客运专线沿线客运站' },
         { name: '禹城东站', province: '山东省', lat: 37.06261, lng: 116.68520, isHub: false, year: 2017, openDate: '2017年12月28日', lines: ['shiji'], desc: '石济客运专线沿线客运站' },
         { name: '齐河站', province: '山东省', lat: 36.84348, lng: 116.85728, isHub: true, year: 2017, openDate: '2017年12月28日', lines: ['shiji', 'jiqing'], desc: '石济客运专线沿线客运站' },
-        { name: '济南东站', province: '山东省', lat: 36.74852, lng: 117.15388, isHub: true, capitalCity: '济南', capitalRank: 3, year: 2018, openDate: '2018年12月26日', lines: ['shiji', 'jiqing', 'jilai'], desc: '石济客专与济青高铁交汇特等枢纽站' },
+        { name: '济南东站', province: '山东省', lat: 36.74852, lng: 117.15388, isHub: true, capitalCity: '济南', capitalRank: 3, year: 2018, openDate: '2018年12月26日', lines: ['shiji', 'jiqing', 'jilai', 'huangdong_spur'], desc: '石济客专与济青高铁交汇特等枢纽站' },
         { name: '章丘北站', province: '山东省', lat: 36.80237, lng: 117.48059, isHub: false, year: 2018, openDate: '2018年12月26日', lines: ['jiqing'], desc: '济青高速铁路沿线客运站' },
         { name: '邹平站', province: '山东省', lat: 36.79531, lng: 117.73655, isHub: false, year: 2018, openDate: '2018年12月26日', lines: ['jiqing'], desc: '济青高速铁路沿线客运站' },
         { name: '淄博北站', province: '山东省', lat: 36.89520, lng: 118.02045, isHub: false, year: 2018, openDate: '2018年12月26日', lines: ['jiqing'], desc: '济青高速铁路重要车站' },
@@ -1305,7 +1351,7 @@
         { name: '唐山站', province: '河北省', lat: 39.62423, lng: 118.11206, isHub: true, year: 2013, openDate: '2013年12月01日', lines: ['jinqin', 'jingtang_jingbin'], desc: '津秦高速铁路枢纽车站' },
         { name: '滦河站', province: '河北省', lat: 39.85284, lng: 118.66645, isHub: false, year: 2013, openDate: '2013年12月01日', lines: ['jinqin'], desc: '津秦高速铁路沿线客运站' },
         { name: '北戴河站', province: '河北省', lat: 39.85053, lng: 119.41285, isHub: false, year: 2013, openDate: '2013年12月01日', lines: ['jinqin'], desc: '津秦高速铁路沿线车站' },
-        { name: '秦皇岛站', province: '河北省', lat: 39.96435, lng: 119.57998, isHub: true, year: 2013, openDate: '2013年12月01日', lines: ['jinqin'], desc: '津秦高速铁路与秦沈客专交汇站' },
+        { name: '秦皇岛站', province: '河北省', lat: 39.96435, lng: 119.57998, isHub: true, year: 2013, openDate: '2013年12月01日', lines: ['jinqin', 'qinshen'], desc: '津秦高速铁路与秦沈客专交汇站' },
         { name: '胜芳站', province: '河北省', lat: 39.13727, lng: 116.75379, isHub: true, year: 2015, openDate: '2015年12月28日', lines: ['jinbao', 'jinxing'], desc: '津保铁路沿线客运站' },
         { name: '霸州西站', province: '河北省', lat: 39.09188, lng: 116.34396, isHub: true, year: 2015, openDate: '2015年12月28日', lines: ['jinbao', 'mixiong_spur'], desc: '津保铁路重要车站' },
         { name: '白沟站', province: '河北省', lat: 39.08555, lng: 116.08681, isHub: false, year: 2015, openDate: '2015年12月28日', lines: ['jinbao'], desc: '津保铁路沿线客运站' },
@@ -1349,6 +1395,7 @@
         { name: '衡水南站', province: '河北省', lat: 37.69731, lng: 115.63418, isHub: true, year: 2026, openDate: '2026年09月28日', lines: ['xiongshang'], desc: '京港高速铁路沿线客运站' },
         { name: '枣强南站', province: '河北省', lat: 37.32502, lng: 115.66523, isHub: false, year: 2026, openDate: '2026年09月28日', lines: ['xiongshang'], desc: '京港高速铁路沿线客运站' },
         { name: '清河西站', province: '河北省', lat: 37.07252, lng: 115.60440, isHub: false, year: 2026, openDate: '2026年09月28日', lines: ['xiongshang'], desc: '京港高速铁路沿线客运站' },
+        { name: '山海关站', province: '河北省', lat: 39.99879, lng: 119.76177, isHub: true, year: 2009, openDate: '2003年10月12日', lines: ['qinshen'], desc: '秦沈客运专线与津山铁路咽喉枢纽站（万里长城第一站）' },
 
         // 山西省
         { name: '阳泉北站', province: '山西省', lat: 38.11478, lng: 113.43119, isHub: true, year: 2009, openDate: '2009年04月01日', lines: ['shitai', 'yangda'], desc: '石太客运专线沿线车站' },
@@ -1592,7 +1639,7 @@
         { name: '云霄站', province: '福建省', lat: 23.89364, lng: 117.35705, isHub: false, year: 2013, openDate: '2013年12月28日', lines: ['xiashen'], desc: '厦深铁路沿线客运站' },
         { name: '诏安站', province: '福建省', lat: 23.77484, lng: 117.09255, isHub: false, year: 2013, openDate: '2013年12月28日', lines: ['xiashen'], desc: '厦深铁路沿线客运站' },
         { name: '武夷山北站', province: '福建省', lat: 27.78103, lng: 118.04033, isHub: false, year: 2015, openDate: '2015年06月28日', lines: ['hefu'], desc: '合福高速铁路闽北旅游车站' },
-        { name: '武夷山东站', province: '福建省', lat: 27.47593, lng: 118.08925, isHub: false, year: 2015, openDate: '2015年06月28日', lines: ['hefu'], desc: '合福高速铁路沿线客运站' },
+        { name: '南平市站', province: '福建省', lat: 27.47593, lng: 118.08925, isHub: false, year: 2015, openDate: '2015年06月28日', lines: ['hefu'], desc: '合福高速铁路闽北枢纽站（2019年12月由原武夷山东站更名为南平市站）' },
         { name: '建瓯西站', province: '福建省', lat: 27.04917, lng: 118.27495, isHub: false, year: 2015, openDate: '2015年06月28日', lines: ['hefu'], desc: '合福高速铁路沿线车站' },
         { name: '延平站', province: '福建省', lat: 26.59439, lng: 118.26844, isHub: true, year: 2015, openDate: '2015年06月28日', lines: ['hefu', 'nanlong'], desc: '合福高铁与南龙铁路交汇枢纽（开通初名南平北站）' },
         { name: '古田北站', province: '福建省', lat: 26.46523, lng: 118.66039, isHub: false, year: 2015, openDate: '2015年06月28日', lines: ['hefu'], desc: '合福高速铁路沿线车站' },
@@ -2294,8 +2341,8 @@
         { name: '昌图西站', province: '辽宁省', lat: 42.77582, lng: 124.05991, isHub: false, year: 2012, openDate: '2012年12月01日', lines: ['hada'], desc: '哈大高速铁路沿线客运站' },
         { name: '开原西站', province: '辽宁省', lat: 42.54757, lng: 123.91219, isHub: false, year: 2012, openDate: '2012年12月01日', lines: ['hada'], desc: '哈大高速铁路沿线客运站' },
         { name: '铁岭西站', province: '辽宁省', lat: 42.23131, lng: 123.66577, isHub: false, year: 2012, openDate: '2012年12月01日', lines: ['hada'], desc: '哈大高速铁路沿线客运站' },
-        { name: '沈阳北站', province: '辽宁省', lat: 41.81722, lng: 123.42950, isHub: true, capitalCity: '沈阳', capitalRank: 1, year: 2012, openDate: '2012年12月01日', lines: ['hada', 'shendan', 'jingha_cs', 'shenbai'], desc: '哈大高速铁路核心枢纽站' },
-        { name: '沈阳站', province: '辽宁省', lat: 41.79258, lng: 123.38762, isHub: true, capitalCity: '沈阳', capitalRank: 2, year: 2012, openDate: '2012年12月01日', lines: ['hada', 'shendan', 'jingha_cs'], desc: '东北地区特等铁路枢纽' },
+        { name: '沈阳北站', province: '辽宁省', lat: 41.81722, lng: 123.42950, isHub: true, capitalCity: '沈阳', capitalRank: 1, year: 2012, openDate: '2012年12月01日', lines: ['hada', 'shendan', 'jingha_cs', 'shenbai', 'qinshen'], desc: '哈大高速铁路核心枢纽站' },
+        { name: '沈阳站', province: '辽宁省', lat: 41.79258, lng: 123.38762, isHub: true, capitalCity: '沈阳', capitalRank: 2, year: 2012, openDate: '2012年12月01日', lines: ['hada', 'shendan', 'jingha_cs', 'qinshen'], desc: '东北地区特等铁路枢纽' },
         { name: '沈阳南站', province: '辽宁省', lat: 41.66600, lng: 123.40028, isHub: true, year: 2015, openDate: '2015年09月01日', lines: ['hada', 'shendan'], desc: '哈大高速铁路、沈丹高速铁路交汇客运站' },
         { name: '辽阳站', province: '辽宁省', lat: 41.28034, lng: 123.16225, isHub: false, year: 2012, openDate: '2012年12月01日', lines: ['hada'], desc: '哈大高速铁路沿线客运站' },
         { name: '鞍山西站', province: '辽宁省', lat: 41.11642, lng: 122.90897, isHub: false, year: 2012, openDate: '2012年12月01日', lines: ['hada'], desc: '哈大高速铁路沿线客运站' },
@@ -2307,7 +2354,7 @@
         { name: '普湾站', province: '辽宁省', lat: 39.32884, lng: 121.80831, isHub: false, year: 2012, openDate: '2012年12月01日', lines: ['hada'], desc: '哈大高速铁路沿线客运站' },
         { name: '大连北站', province: '辽宁省', lat: 39.01671, lng: 121.60472, isHub: true, year: 2012, openDate: '2012年12月01日', lines: ['hada', 'danda'], desc: '哈大高速铁路南端始发终到枢纽' },
         { name: '大连站', province: '辽宁省', lat: 38.92148, lng: 121.62793, isHub: false, year: 2012, openDate: '2012年12月01日', lines: ['hada'], desc: '哈大高速铁路沿线客运站' },
-        { name: '盘锦北站', province: '辽宁省', lat: 41.33517, lng: 121.80725, isHub: true, year: 2013, openDate: '2013年09月12日', lines: ['panying', 'chaoling'], desc: '盘营客专与京哈线秦沈段交汇站' },
+        { name: '盘锦北站', province: '辽宁省', lat: 41.33517, lng: 121.80725, isHub: true, year: 2013, openDate: '2013年09月12日', lines: ['panying', 'chaoling', 'qinshen'], desc: '盘营客专与京哈线秦沈段交汇站' },
         { name: '盘锦站', province: '辽宁省', lat: 41.19601, lng: 122.05808, isHub: false, year: 2013, openDate: '2013年09月12日', lines: ['panying'], desc: '盘营客运专线沿线客运站' },
         { name: '本溪新城站', province: '辽宁省', lat: 41.47994, lng: 123.67149, isHub: false, year: 2015, openDate: '2015年09月01日', lines: ['shendan'], desc: '沈丹高速铁路沿线客运站' },
         { name: '本溪站', province: '辽宁省', lat: 41.29329, lng: 123.75221, isHub: false, year: 2015, openDate: '2015年09月01日', lines: ['shendan'], desc: '沈丹高速铁路重要车站' },
@@ -2344,10 +2391,17 @@
         { name: '建平站', province: '辽宁省', lat: 41.37789, lng: 119.55591, isHub: false, year: 2020, openDate: '2020年06月30日', lines: ['kachi'], desc: '喀赤高速铁路沿线客运站' },
         { name: '巴图营站', province: '辽宁省', lat: 41.46844, lng: 120.72133, isHub: false, year: 2021, openDate: '2021年08月03日', lines: ['chaoling'], desc: '朝凌高速铁路沿线客运站' },
         { name: '锦州北站', province: '辽宁省', lat: 41.17926, lng: 121.12143, isHub: false, year: 2021, openDate: '2021年08月03日', lines: ['chaoling'], desc: '朝凌高速铁路沿线客运站' },
-        { name: '凌海南站', province: '辽宁省', lat: 41.15095, lng: 121.37047, isHub: false, year: 2021, openDate: '2021年08月03日', lines: ['chaoling'], desc: '朝凌高速铁路沿线客运站' },
+        { name: '凌海南站', province: '辽宁省', lat: 41.15095, lng: 121.37047, isHub: false, year: 2021, openDate: '2021年08月03日', lines: ['chaoling', 'qinshen'], desc: '朝凌高速铁路沿线客运站' },
         { name: '伯官站', province: '辽宁省', lat: 41.87904, lng: 123.71011, isHub: false, year: 2025, openDate: '2025年09月28日', lines: ['shenbai'], desc: '沈白高速铁路沿线客运站' },
         { name: '抚顺站', province: '辽宁省', lat: 41.88759, lng: 123.91189, isHub: false, year: 2025, openDate: '2025年09月28日', lines: ['shenbai'], desc: '沈白高速铁路沿线客运站' },
         { name: '新宾站', province: '辽宁省', lat: 41.71392, lng: 125.07043, isHub: false, year: 2025, openDate: '2025年09月28日', lines: ['shenbai'], desc: '沈白高速铁路沿线客运站' },
+        { name: '东戴河站', province: '辽宁省', lat: 40.04104, lng: 119.84058, isHub: false, year: 2014, openDate: '2014年02月25日', lines: ['qinshen'], desc: '秦沈客运专线入辽首站（2014年02月25日投用）' },
+        { name: '绥中北站', province: '辽宁省', lat: 40.34737, lng: 120.31850, isHub: false, year: 2009, openDate: '2003年10月12日', lines: ['qinshen'], desc: '秦沈客运专线沿线客运站' },
+        { name: '兴城西站', province: '辽宁省', lat: 40.59096, lng: 120.61012, isHub: false, year: 2009, openDate: '2003年10月12日', lines: ['qinshen'], desc: '秦沈客运专线沿线客运站' },
+        { name: '葫芦岛北站', province: '辽宁省', lat: 40.74200, lng: 120.75781, isHub: false, year: 2009, openDate: '2003年10月12日', lines: ['qinshen'], desc: '秦沈客运专线辽西重要客运站' },
+        { name: '锦州南站', province: '辽宁省', lat: 41.01446, lng: 121.12122, isHub: false, year: 2009, openDate: '2003年10月12日', lines: ['qinshen'], desc: '秦沈客运专线辽西中心客运站' },
+        { name: '台安站', province: '辽宁省', lat: 41.44400, lng: 122.42504, isHub: false, year: 2009, openDate: '2003年10月12日', lines: ['qinshen'], desc: '秦沈客运专线沿线客运站' },
+        { name: '辽中站', province: '辽宁省', lat: 41.55764, lng: 122.76540, isHub: false, year: 2009, openDate: '2003年10月12日', lines: ['qinshen'], desc: '秦沈客运专线沿线客运站' },
 
         // 重庆市
         { name: '重庆北站', province: '重庆市', lat: 29.61310, lng: 106.54734, isHub: true, capitalCity: '重庆', capitalRank: 1, year: 2013, openDate: '2013年12月28日', lines: ['yuli', 'chengyu', 'yuwan', 'yugui', 'cq_donghuan', 'lanyu'], desc: '渝利铁路始发枢纽站' },
@@ -2709,11 +2763,11 @@
     let osmTrackGeometries = {};
 
     // ============================================================================
-    // 5. 预置高密度 WGS-84 铁轨真实走向折线（全网 248 条线路，Google Polyline 1e-5 精度 ≈ 1.1m）
+    // 5. 预置高密度 WGS-84 铁轨真实走向折线（全网 251 条线路，Google Polyline 1e-5 精度 ≈ 1.1m）
     // ============================================================================
     const EMBEDDED_OSM_POLYLINES = {
         "jinghu": [
-                "kzhrFo`heUxKlQtZtTtCrDnB`FjZbjCxCvLtEdJzFfGrGvDj`Bdn@hNrEde@dKd|@rQbn@dKrMvCn_Ad[`mDldAvUlGvU~DlW|A~OApVsA~SgDbYgIhQaIfT{MxM}KpTyUhiEciFxXq_@ps@}eAvRu[~HiNxVih@nP{a@hsAqoDvIgT~L{WdSi_@`wBmtD~oBqwDzMoXvLwXhLk[bKe]pJu_@bKih@pb@}dCpKue@dKi_@jS{m@nkA{yCti@oaBhSkj@hn@a{ArwDqjItRu_@nwAujCdVmf@bdDuyHxvCihGdQs\\`Rk[du@weAfOwRpViXbOkNbhAe~@nQkPdTqUpVq[zTq]hgEwoHhYob@tYk^dOwO|S_Slm@_e@~cA{t@bWkTtXgYj{D{{E~eDayE~RiWdPgQbUyS`VoQdPeKv[_Pj]kMl[mIn[}EfvF_w@zhGsy@h~CwY`b@oBvUOj|H`EhZjAnaC~OpkAzI|UnCzUjEd]nIroE`bBxQ~Ff[dIbR|Dn[~EjoMdlB|aAdPje@fL`pF~lB~_@`Lb\\tGrl@|Htq@tErtGp\\rxAhI~hDt]db@tG`XfGteMpnDvYdJhYzKz_DprAh_GthBx_@jMdZrMzXzN`_CvtAfd@nW~UtLnc@lQfsC~`Afa@vLhKxBxbGhjAvc@rK`V~H~TvIhc@|Sde@hYpjDriC~Z|SrsD`}B||Ad_Aj\\~O|^tNhOxEf_Lf|Cn_@bN|pAhk@t]tN|[fLd[lIz\\`H~qGdhAh{JxbBra@bJdRlFjLnDv`@pOhyClxA`[jMfa@`MzgMl`Djh@xOfg@zRzpE`lBrxKfrEll@~TpaM|aE~TtGhUrFrpBpd@dh@pNze@pPl`Cr|@rZzJ|yGbnBfiA|\\jd@lPjoBd{@dPlGff@`On{Cju@ra@bH|]xDha@lCplB~GrYxAtUdClWxDvwHlaBha@xHnXvDtZ`DbuM~cAb^xAxb@Bld@iBr|Isp@df@kElUgDfRsDd]cJ|]sMt_@kRvPcKnnAiy@pg@w^rnB{rA|{@kh@hwAoy@tOwKvZoUbgB_bB~NyLzZiTxoCodBzzAm`A`_@eY~dB_xA|[iUxLsHr_@{RzkA}l@zzAqt@`f@iXfPoK`|FkaElt@qb@~gCewAra@aXliEgwCvaJigFdYgSzoGsfFtQuMb[wR|fEg}BfXkPpNkKdaJ_oHjn@cf@h^sTxX}M~ZoLlb@mLfe@aIv^kDzsGib@dW{CdlByZb]gDzQ_Ar^_@tdMmC~i@p@nzC|Gtk@bAfVBjYk@~SyAnToCzz@yNvKaCfSwCbZcClYw@nb@h@rPbAd\\nD|zEzz@|d@bG|_@tBfl@uCzg@{Gt^cHdR{FvKyEj^yP|M}Hvv@uh@jx@sk@vNiIne@_WrK}E~RyGvPwErQsDra@oFpsAgMn[wBbOg@~sEwEphAr@lN@fZo@`]}BdVoC~dBySjVuDjV_FhNyD~ZsK`JwDtUoLdVeOzUwQbJkI~OmOxa@kc@zZoYffA{|@`p@im@vSoPlaAmq@x[wRlMsGnSwIn_@wLtHmBjZmF`iAgOpZ}Fl[{IlRyGfUwKpb@_WpgAc|@nXwRhaE_aCdp@ab@rSaQxs@yq@bn@u^fqBscAxp@kZf|Dc}Ane@wNnOoD`LoBf^iEffDqT~sD{a@zlDyTvk@cG`iA{RtqAcTxUaCvhCuJtl@}@hd@zAlKv@d\\|Dbd@bJvkEpjAda@`IfxC~a@~_@vHh~Ata@loAtZdRtD~u@pJj\\jB|^l@z`FoCrd@Rt}AfIneCbOnvB`Vt_Hh~@`vAbO~Mf@bZV`c@}@rfOqbAf]oB`QShQB`o@jCjSpBtyAdSlj@pDftAfBzt@`@pp@aEzl@}JhmAmX`uA{Wnr@gIhaD_Xf\\}Ef\\kH~[oJpF{Bbr@y[tTsNjQuM`UqStg@gh@fcFkpFh^g\\|KyIvV{OvuBcpA`{@ca@ha@sNjx@{Q`zA_Srg@uIre@_Mfc@wOpIwDfm@q[v{EarCptA_w@nYiNvTqIr`@kLzgBo^fn@qPp`@cNrbAab@lp@eVlgIkcCnl@}Sb\\gOdkByhAv^}Opz@aZfSkGzu@qR|XwErWeChVuApe@WfT`@ld@vDxi@vIvn@zMb`@lJ~]xL`XvLvnCptAzMrE~g@bObR`Exe@tHjTbBxg@pA|bAyC`^cB`\\}B`xAsQpd@wGja@iJte@oOduAel@jh@{RfZkIfRiEloFsdAp`@gLtLkE~[iNpOgI|VyObb@k\\t^m^tjBcoB~iAkaAlwAghAngBqwAl_Aar@~|FwfD|r@i\\re@uOld@wKjj@gG|UqA`|@o@bdAsBriBVno@`@p|D|DrVhBfVrCp_@fIb]jJtx@n[hNlKbUrNlU~Qd_@|^hOxPjG~Id^`k@bLfT`Rxa@~Tzr@|GlXrMzl@dYtjAhJlYxVtm@dUh^|Y``@nTjVtp@`h@fr@~b@fm@d^jSpJtTxIpg@jNfL~BjLpBjZxClpN`p@~\\\\dU_@ba@qCzf@yHlmIuiBby@wP`h@oJtl@kGvOy@`]i@|TJ`QZzVpAff@rFr[vFjWnGdr@hTfhXzyIzh@dOti@pJjWrCn`Dd[|wArOh|Ere@|eIhw@xwDr_@~VvBbWlAzV\\nYMjTo@fZsBlaL}nAvh@eEjmh@_nDv`@kD|d@sF`jMu~Ab~@}Lli@aMncNwpEtnFciBpVgHfRcEfz@_MbSoBd{DoWny@sGj`Ng_AfwFk_AbrEww@zbE}_AbqH_fBx|KwfCfn@wI~YmBjfGc[|^yDzTeDdpAuTpu@gOvvC_h@`j@}LdVgHz|@yZvkDsoAfb@uRfl@m^`XqRrY}XhM}N`Wk\\nTm\\tN{V~NwX~KuVtVkr@fx@ovBpjHykRxtGyaQ~Pwb@lVmf@zUm`@xl@gx@biBw}B|[_`@hy@cgAt~BatClNiNfP{NrXcTf\\yTnJqFhqFomCpSuMndAkw@fjGsfFdr@}t@|aE_xE|oAsyAds@c|@j|JgcOdPgTlgFi{HlfAs~A|KaOpUaXvrFa_GtZm_@jV{]rGuK~KyR`Uee@pqOoq]n~AemDxY}j@v]mi@xVk\\|SaWzW_XlaIqeH~xH{{Gzd@ib@zSgTx`@sg@`M}QvSe_@rVyj@jdFqwMxLwXnL{UvTk_@rRuXp}EsoGb_@kg@dN}TbKySdF_MrIoVlJo^~EkWrBmOpBeRtBoZ|@}j@c@y]yDwh@{BqQaFyYwGsXiNma@qLeX_Ri\\g[ga@ogA{mAqW}^aCkFyPw[{Uuf@cGeQob@iwAeNc`@whA}lCw[o`A{Scl@ySaq@ieB}cGiP{c@iY_o@mOiYqUq_@aVo\\}MqPsa@uc@uu@mp@}t@qt@mF}Fa\\ee@cQcZqJcRyQeb@qrAcnDwIyXkIm[mIaa@kJum@ceAaaJ_Fq`@oEyXkz@e~D{gA}eFoM{j@yE{QoMia@eMq[oKqUuJkRcqAcyBaV{f@yQse@iRap@qGgYuJik@eF_c@eCkY}Bkc@w@y]G{s@~@iwBLsxAeAuf@iAqU{F_s@{l@kxEqC}]{Aw_@]{]LqRrBil@xEeh@pJcn@`Jcb@h{ByhJfVmfAtF{[vF{b@tq@edGvGyh@nDsTzKeh@pM{d@vL}]dSge@zKuTjM{Tp^qh@zxEeaGzcBexBxfBqpCj\\ye@xrEyxFzU_[vRaZlLoSxNeYt{T}`d@fMaXdLkXfLs[nLy`@v|Hm}YtSyw@tDwP`FeWhr@qcEjIok@nG}q@nMobCtAaPjJ{s@hKog@dJo[zJuXzP}_@fUm`@`Ug[tmG}eHxNkOlSyWfTa[l`@_v@vRqg@fs@_xBbMec@xDwP|Mkw@zPo{Al]}eDxAmLzI{f@|Mui@xGeUvh@g_BfRcg@dPq]lLoT|Ysd@`kBi`CvXo[vb@}_@fxDmxClR}PdRgRlRaUlS_XnlDe{Eh[y^v`@m_@b^cXlPmKbUgMjpLy{F~^cUvP}L|\\sY~Y_[bOsQjVw]tRw[pTed@z_J_vS|tAebDfSgl@zOim@hLol@`Jwo@vXizB|Dsb@hBuZtIejCDq]c@uVsCaj@gF_f@uTyuAeHcm@}Ri`DmAgc@@cc@jAga@vC_b@`Ec]|DyUrFyWdHiX~tCekJzpAycEpJ{\\|FoVjEwUfHkk@~Cqe@z@{^Cse@yAmd@iCc]uGii@sTwyAoCkXcBaWgAu[Qci@l@oZtBga@fCeX`EiZzJmg@x{AouFzL}g@xI}c@laAoaGdOgtAvb@ajEhGmh@vGo_@|Ik]nMq^bLgVzHiNbLeQxQgUfUsT|KaJtKsH~U{MrU_KdMgEzlA_\\jW}HjPyGjRkKlNqJfXsVfKqLfs@a}@jIaJnNaL`OcI|OqFtHeB`L{AxIc@lgBuD"
+                "kzhrFo`heUxKlQtZtTtCrDnB`FjZbjCxCvLtEdJzFfGrGvDj`Bdn@hNrEde@dKd|@rQbn@dKrMvCn_Ad[`mDldAvUlGvU~DlW|A~OApVsA~SgDbYgIhQaIfT{MxM}KpTyUhiEciFxXq_@ps@}eAvRu[~HiNxVih@nP{a@hsAqoDvIgT~L{WdSi_@`wBmtD~oBqwDzMoXvLwXhLk[bKe]pJu_@bKih@pb@}dCpKue@dKi_@jS{m@nkA{yCti@oaBhSkj@hn@a{ArwDqjItRu_@nwAujCdVmf@bdDuyHxvCihGdQs\\`Rk[du@weAfOwRpViXbOkNbhAe~@nQkPdTqUpVq[zTq]hgEwoHhYob@tYk^dOwO|S_Slm@_e@~cA{t@bWkTtXgYj{D{{E~eDayE~RiWdPgQbUyS`VoQdPeKv[_Pj]kMl[mIn[}EfvF_w@zhGsy@h~CwY`b@oBvUOj|H`EhZjAnaC~OpkAzI|UnCzUjEd]nIroE`bBxQ~Ff[dIbR|Dn[~EjoMdlB|aAdPje@fL`pF~lB~_@`Lb\\tGrl@|Htq@tErtGp\\rxAhI~hDt]db@tG`XfGteMpnDvYdJhYzKz_DprAh_GthBx_@jMdZrMzXzN`_CvtAfd@nW~UtLnc@lQfsC~`Afa@vLhKxBxbGhjAvc@rK`V~H~TvIhc@|Sde@hYpjDriC~Z|SrsD`}B||Ad_Aj\\~O|^tNhOxEf_Lf|Cn_@bN|pAhk@t]tN|[fLd[lIz\\`H~qGdhAh{JxbBra@bJdRlFjLnDv`@pOhyClxA`[jMfa@`MzgMl`Djh@xOfg@zRzpE`lBrxKfrEll@~TpaM|aE~TtGhUrFrpBpd@dh@pNze@pPl`Cr|@rZzJ|yGbnBfiA|\\jd@lPjoBd{@dPlGff@`On{Cju@ra@bH|]xDha@lCplB~GrYxAtUdClWxDvwHlaBha@xHnXvDtZ`DbuM~cAb^xAxb@Bld@iBr|Isp@df@kElUgDfRsDd]cJ|]sMt_@kRvPcKnnAiy@pg@w^rnB{rA|{@kh@hwAoy@tOwKvZoUbgB_bB~NyLzZiTxoCodBzzAm`A`_@eY~dB_xA|[iUxLsHr_@{RzkA}l@zzAqt@`f@iXfPoK`|FkaElt@qb@~gCewAra@aXliEgwCvaJigFdYgSzoGsfFtQuMb[wR|fEg}BfXkPpNkKdaJ_oHjn@cf@h^sTxX}M~ZoLlb@mLfe@aIv^kDzsGib@dW{CdlByZb]gDzQ_Ar^_@xeIeBz}Bg@~i@p@nzC|Gtk@bAfVBjYk@~SyAnToCzz@yNvKaCfSwCbZcClYw@nb@h@rPbAd\\nD|zEzz@|d@bG|_@tBfl@uCzg@{Gt^cHdR{FvKyEj^yP|M}Hvv@uh@jx@sk@vNiIne@_WrK}E~RyGvPwErQsDra@oFpsAgMn[wBbOg@~sEwEphAr@lN@fZo@`]}BdVoC~dBySjVuDjV_FhNyD~ZsK`JwDtUoLdVeOzUwQbJkI~OmOxa@kc@zZoYffA{|@`p@im@vSoPlaAmq@x[wRlMsGnSwIn_@wLtHmBjZmF`iAgOpZ}Fl[{IlRyGfUwKpb@_WpgAc|@nXwRhaE_aCdp@ab@rSaQxs@yq@bn@u^fqBscAxp@kZf|Dc}Ane@wNnOoD`LoBf^iEffDqT~sD{a@zlDyTvk@cG`iA{RtqAcTxUaCvhCuJtl@}@hd@zAlKv@d\\|Dbd@bJvkEpjAda@`IfxC~a@~_@vHh~Ata@loAtZdRtD~u@pJj\\jB|^l@z`FoCrd@Rt}AfIneCbOnvB`Vt_Hh~@`vAbO~Mf@bZV`c@}@rfOqbAf]oB`QShQB`o@jCjSpBtyAdSlj@pDftAfBzt@`@pp@aEzl@}JhmAmX`uA{Wnr@gIhaD_Xf\\}Ef\\kH~[oJpF{Bbr@y[tTsNjQuM`UqStg@gh@fcFkpFh^g\\|KyIvV{OvuBcpA`{@ca@ha@sNjx@{Q`zA_Srg@uIre@_Mfc@wOpIwDfm@q[v{EarCptA_w@nYiNvTqIr`@kLzgBo^fn@qPp`@cNrbAab@lp@eVlgIkcCnl@}Sb\\gOdkByhAv^}Opz@aZfSkGzu@qR|XwErWeChVuApe@WfT`@ld@vDxi@vIvn@zMb`@lJ~]xL`XvLvnCptAzMrE~g@bObR`Exe@tHjTbBxg@pA|bAyC`^cB`\\}B`xAsQpd@wGja@iJte@oOduAel@jh@{RfZkIfRiEloFsdAp`@gLtLkE~[iNpOgI|VyObb@k\\t^m^tjBcoB~iAkaAlwAghAngBqwAl_Aar@~|FwfD|r@i\\re@uOld@wKjj@gG|UqA`|@o@bdAsBriBVno@`@p|D|DrVhBfVrCp_@fIb]jJtx@n[hNlKbUrNlU~Qd_@|^hOxPjG~Id^`k@bLfT`Rxa@~Tzr@|GlXrMzl@dYtjAhJlYxVtm@dUh^|Y``@nTjVtp@`h@fr@~b@fm@d^jSpJtTxIpg@jNfL~BjLpBjZxClpN`p@~\\\\dU_@ba@qCzf@yHlmIuiBby@wP`h@oJtl@kGvOy@`]i@|TJ`QZzVpAff@rFr[vFjWnGdr@hTfhXzyIzh@dOti@pJjWrCn`Dd[|wArOh|Ere@|eIhw@xwDr_@~VvBbWlAzV\\nYMjTo@fZsBlaL}nAvh@eEjmh@_nDv`@kD|d@sF`jMu~Ab~@}Lli@aMncNwpEtnFciBpVgHfRcEfz@_MbSoBd{DoWny@sGj`Ng_AfwFk_AbrEww@zbE}_AbqH_fBx|KwfCfn@wI~YmBjfGc[|^yDzTeDdpAuTpu@gOvvC_h@`j@}LdVgHz|@yZvkDsoAfb@uRfl@m^`XqRrY}XhM}N`Wk\\nTm\\tN{V~NwX~KuVtVkr@fx@ovBpjHykRxtGyaQ~Pwb@lVmf@zUm`@xl@gx@biBw}B|[_`@hy@cgAt~BatClNiNfP{NrXcTf\\yTnJqFhqFomCpSuMndAkw@fjGsfFdr@}t@|aE_xE|oAsyAds@c|@j|JgcOdPgTlgFi{HlfAs~A|KaOpUaXvrFa_GtZm_@jV{]rGuK~KyR`Uee@pqOoq]n~AemDxY}j@v]mi@xVk\\|SaWzW_XlaIqeH~xH{{Gzd@ib@zSgTx`@sg@`M}QvSe_@rVyj@jdFqwMxLwXnL{UvTk_@rRuXp}EsoGb_@kg@dN}TbKySdF_MrIoVlJo^~EkWrBmOpBeRtBoZ|@}j@c@y]yDwh@{BqQaFyYwGsXiNma@qLeX_Ri\\g[ga@ogA{mAqW}^aCkFyPw[{Uuf@cGeQob@iwAeNc`@whA}lCw[o`A{Scl@ySaq@ieB}cGiP{c@iY_o@mOiYqUq_@aVo\\}MqPsa@uc@uu@mp@}t@qt@mF}Fa\\ee@cQcZqJcRyQeb@qrAcnDwIyXkIm[mIaa@kJum@ceAaaJ_Fq`@oEyXkz@e~D{gA}eFoM{j@yE{QoMia@eMq[oKqUuJkRcqAcyBaV{f@yQse@iRap@qGgYuJik@eF_c@eCkY}Bkc@w@y]G{s@~@iwBLsxAeAuf@iAqU{F_s@{l@kxEqC}]{Aw_@]{]LqRrBil@xEeh@pJcn@`Jcb@h{ByhJfVmfAtF{[vF{b@tq@edGvGyh@nDsTzKeh@pM{d@vL}]dSge@zKuTjM{Tp^qh@zxEeaGzcBexBxfBqpCj\\ye@xrEyxFzU_[vRaZlLoSxNeYt{T}`d@fMaXdLkXfLs[nLy`@v|Hm}YtSyw@tDwP`FeWhr@qcEjIok@nG}q@nMobCtAaPjJ{s@hKog@dJo[zJuXzP}_@fUm`@`Ug[tmG}eHxNkOlSyWfTa[l`@_v@vRqg@fs@_xBbMec@xDwP|Mkw@zPo{Al]}eDxAmLzI{f@|Mui@xGeUvh@g_BfRcg@dPq]lLoT|Ysd@`kBi`CvXo[vb@}_@fxDmxClR}PdRgRlRaUlS_XnlDe{Eh[y^v`@m_@b^cXlPmKbUgMjpLy{F~^cUvP}L|\\sY~Y_[bOsQjVw]tRw[pTed@z_J_vS|tAebDfSgl@zOim@hLol@`Jwo@vXizB|Dsb@hBuZtIejCDq]c@uVsCaj@gF_f@uTyuAeHcm@}Ri`DmAgc@@cc@jAga@vC_b@`Ec]|DyUrFyWdHiX~tCekJzpAycEpJ{\\|FoVjEwUfHkk@~Cqe@z@{^Cse@yAmd@iCc]uGii@sTwyAoCkXcBaWgAu[Qci@l@oZtBga@fCeX`EiZzJmg@x{AouFzL}g@xI}c@laAoaGdOgtAvb@ajEhGmh@vGo_@|Ik]nMq^bLgVzHiNbLeQxQgUfUsT|KaJtKsH~U{MrU_KdMgEzlA_\\jW}HjPyGjRkKlNqJfXsVfKqLfs@a}@jIaJnNaL`OcI|OqFtHeB`L{AxIc@lgBuD"
         ],
         "jinxi_spur": [
                 "exbnFwhliUzkAwRfPgE|GgDzG{EhGiGlF_H`E{GdHiRfEgUbA{P?}TyB}^mEwj@kAsYPua@bCujACwNgKomB_Bmj@s@iiAi@gXhCyi@",
@@ -2727,7 +2781,7 @@
                 "aw~mFsuajUi@?i@Ua@k@_@_C\\od@vAmd@tAcMtAmHhCmIrHsMrv@su@tDmGpFiX`BsEp[gZlCiDdBkDrKia@rQ{y@rBaH`Veh@dIuSnO_e@fQ{n@tv@erBvLc`@dIod@flA}pJbIuk@dPiw@~bD}mNtUcfAhMkt@zEm]bH_p@t|@ouK`AcPlA{`@@{a@gA_b@yCma@cEe]_Imb@cJg^aLc\\cJiTgQo\\iV_^itA{hB_~ByzCySyUaKsJ{IoHe^yVqLaGm[wLy`Byg@uSmIwRuJmYiQ_PwLuP{N{UwVc}Ng`QgiBqwB_U_YcUs[oRw[e_A_kB_K_Qg_@mh@mKeM_MkMs`@c^qhEcrD{ZkUyXmPcTuK_V{Jcf@iNqWoFivA}Vk_@yIab@oMaVmJgViL_UqMcM{HuQuMg`@a]kl@eo@sjCaxCgVmYc~MsyQ}PwTweDczDwk@_p@q_@i]i_CsnBw|Bk`BmNcLm]sUcJcFiYkMa^qKwRqDyS}BuXsAmuDcEiWBoQl@uRvAceAxMoYbCg\\z@__@_@kd@gDg]wFmTgFwlBkg@g]sKeWqKk\\wQmYmS}X{V{vC_vCgLaMiPoS}RcZkHsMqMqXiHwQuFkPuIkZs{@cqDyK{k@_Iip@kOcdBoIml@{Iac@uOyj@gwBguGuNqe@mM_g@_dDcaN_FqTsGu]uHci@wB_TiC_^uByf@s@u]_Dw|C{@{b@oPcoO_TwlGkA_k@Gmj@x@_j@ne@w|VpBiqAVuc@i@sj@{Bgm@gAcP_`@y`E}Bm]mCsu@aGotJgAofAkBm`E{@{q@{@onCaBgjB@md@jAuv@r]ygOtAs`@~e@yaGhuAcpPbHshAbAw_@`BiiAx[}xPrConAf@ce@EsP[sXiA{_@aAoRgEwf@}Gii@qLkn@yN{i@yRcj@y^mz@sfBc}DsLcV{KwQqKwOcLmNeRaSaWeS}OeKgRyJe{@a^qlAmi@kPqJmIgG}LoKkJ{J}KoNm}DsuFcMwRyHuQcEiPeC{QiFun@mAyI}CkNmCyIiEmKqUgh@_]mx@kFuOkC}KiByMgAuPoAy~A"
         ],
         "jiaoji": [
-                "{jy~Es}_iUmCsUuCsPcBcF{IaKcEgBkEwFw@aCKsB^qARkDuNksAyEoYaEg]sDge@sByLQoAqOwi@ij@qgCeGcSel@acBqHqW}DyPgUyoAaDwXu@_Wb@eT|Fyw@LqX}Cuf@iRy}BmB_QcF}U{HcT{Pk\\eK_WqEgSiCaSgAkXb@_YvA{OhIel@bAePPoKYuSyE_v@LuYxMeaB^wMQuRuAgR}CmS{EmQ{Xur@cHoV}K{m@uF}^y]enD}Bak@sD_tAByL`@}K~@eLfDgTdJiZ`IuOv\\{k@`ImTfD{MtCoQtAgOt@cVEaO}@aR{BqSsG}b@kAqLs@mOKaO~@wqAsBibDvB{iABs\\_A}^wEa_AuEcf@uByZk@eSE{PtBki@xC{UzTegAfb@mxB~D{NnHySvJsS~`@qr@fJqTxFqRvFsWbFwf@|@wa@r@qfA}@__@qEkd@e\\a|A_FyVwBaQ}A}Re@aOWwRRgRx@sP~AkRbCaQzG_[ra@{yAbLad@dWudBfTi|@bG{ZrI{w@`NkvAvAq_@Wa[qA{UyB{SwWcjBkBkWi@eVJyUfA}V~OymB^eQMqR}@sQaBkPiFaYoEsOoUio@qG}ZeBiNiBu_@C}MrBu{@GsKoA}WqCyUgEmSmFwPuJsTkHyLsJuM{JyJqsBctAuIoHsOqRcHqLmOg`@_DsM}DyUoBgSyCwcAoBgU_BsKeBwIwKm^mCiG{KoR_O{QiHwG{H}FuRiK{]qLiqB{j@wPqFaJgEaLwGyKoJyH_I}L{PmKkSaFsMkEoO{C}OgMq{@iAeLcAyWg@yqBRiWvCw`AnFgjAXcNRcQgAomBrAq}@bBoVzE}YdiAk{EhDcTzAwT?seAdHa~A\\wZgA{[qC_Waf@kbDy_@a{BoC_TmMgfBmGybAuNomAoBy\\YmNp@_cBu@y|Ac@gYkBeVcHuh@aFkf@kHoi@eAmMeAwa@sDgiCnBudBjAcVfDsV~CcMhDaKfX}o@dG_W|BqQf@qIrBc_AbCwWtAkHjFoShHmQrFmJvf@sq@dIgRtDaNzDuSfBmUZuQoAegAKc`@Zo^z@m]xq@myO`N{|AxPedAfOul@fR}n@|JcZtt@ahB~R}q@nG{[xDyWtBcSzBsZlTsoFjq@cwIleBohQjEkh@lAue@]cq@R_ZrZ_uIl@sWHmy@j@wY`BiY|Gmr@bHqe@hIae@rC}TzBiYhAmd@QmZcAyXme@kzJoUa}D_AyVCc\\zBo{@tHiaAzLqgB`E}YjFeVbEiNne@iuAxKoUtaB{~CbK{VrGqTrCkM|EcZ`aBglLz@_IlBo\\bAuf@nBgg@vCwYvE}XfEmQ`IcWhwAovDnyAimEjGeO~bBqlDdLkTdR{WxNoOlwAigAtTeNhI_E`{@o\\hKwFxLiInPeNxL{LzWc^vTsc@zMu`@r|@kqDnMwk@`EgXnCc]r@eS@u^qB}d@iGet@uD_r@k@ia@`@_a@z@wThBqWhGgi@vZ}gBrOgt@zk@o`CzFa\\pEwf@pModBbAgV`A{_AnBk^pBkPnE_WxJu\\`JuT~FgLdHmLdOuQpcG}`GpM{NlRiZzE_KdKkXlGkTjOgd@`DgIlLsTfF{HzOuRraAegAjH_L`jAwvB|Wee@xPoTvImIfLaJzQwKdXsNlMyItJ{IrKmMvIcNvIwQtI_YxC_OxBuOnAuOd@oOA_S}@kWsSsdEiAa`@Q}xHcBoi@mPqfDiAid@^egH]eYmEgyAMuZX{Z~CmnAC}]_LkiE}Fw`B?aKnAgSvJii@bJ{w@|WkpCbCg`@r@eUTu`@YoTqF}gBSs]l@e]v\\woFvDuo@hAi]Rw[iA}k@yXqaEk@gT`@c[`B{T`ByL~]{zBzEiStCeJvHyPhOoVdkE}~FnIaNrJeUnGaXzCa[rByr@dBoV~AkKhDmOhHeStJkQp\\md@bmA_{A~JiLnH{GjLkI|OgId{Bs~@xK_ExJmCzKoBppCg]vyAsX`o@aKtWkF`Ls@xFJbgB|HvI|A`GzB~EfDpw@pv@xKzFpEdArFl@pHIbGs@ntAqVlIcAfq@wAzhBaKdK\\nWjD|DbBzDbDvE`IxBdJpFnf@dDnLhDlG~f@po@~GlHda@~[rZlPnOhPbQpGrJ`JjDhBhEl@lCOtDgA~CyBzAqBzFqL~^}]jX}_@jDqDfCwAfFw@tDXfEhBzCxCbFtJzChE|XdWfD|E|WdiA~EvQ|FfLnKtLlEdKtA|AdDdB~O`FrKpAbFbBbF~EhLnQnHxE"
+                "{jy~Es}_iUmCsUuCsPcBcF{IaKcEgBkEwFw@aCKsB^qARkDuNksAyEoYaEg]sDge@sByLQoAqOwi@ij@qgCeGcSa`@eeAcK{\\qHqW}DyPgUyoAaDwXu@_Wb@eT|Fyw@LqX}Cuf@iRy}BmB_QcF}U{HcT{Pk\\eK_WqEgSiCaSgAkXb@_YvA{OhIel@bAePPoKYuSyE_v@LuYxMeaB^wMQuRuAgR}CmS{EmQ{Xur@cHoV}K{m@uF}^y]enD}Bak@sD_tAByL`@}K~@eLfDgTdJiZ`IuOv\\{k@`ImTfD{MtCoQtAgOt@cVEaO}@aR{BqSsG}b@kAqLs@mOKaO~@wqAsBibDvB{iABs\\_A}^wEa_AuEcf@uByZk@eSE{PtBki@xC{UzTegAfb@mxB~D{NnHySvJsS~`@qr@fJqTxFqRvFsWbFwf@|@wa@r@qfA}@__@qEkd@e\\a|A_FyVwBaQ}A}Re@aOWwRRgRx@sP~AkRbCaQzG_[ra@{yAbLad@dWudBfTi|@bG{ZrI{w@`NkvAvAq_@Wa[qA{UyB{SwWcjBkBkWi@eVJyUfA}V~OymB^eQMqR}@sQaBkPiFaYoEsOoUio@qG}ZeBiNiBu_@C}MrBu{@GsKoA}WqCyUgEmSmFwPuJsTkHyLsJuM{JyJqsBctAuIoHsOqRcHqLmOg`@_DsM}DyUoBgSyCwcAoBgU_BsKeBwIwKm^mCiG{KoR_O{QiHwG{H}FuRiK{]qLiqB{j@wPqFaJgEaLwGyKoJyH_I}L{PmKkSaFsMkEoO{C}OgMq{@iAeLcAyWg@yqBRiWvCw`AnFgjAXcNRcQgAomBrAq}@bBoVzE}YdiAk{EhDcTzAwT?seAdHa~A\\wZgA{[qC_Waf@kbDy_@a{BoC_TmMgfBmGybAuNomAoBy\\YmNp@_cBu@y|Ac@gYkBeVcHuh@aFkf@kHoi@eAmMeAwa@sDgiCnBudBjAcVfDsV~CcMhDaKfX}o@dG_W|BqQf@qIrBc_AbCwWtAkHjFoShHmQrFmJvf@sq@dIgRtDaNzDuSfBmUZuQoAegAKc`@Zo^z@m]xq@myO`N{|AxPedAfOul@fR}n@|JcZtt@ahB~R}q@nG{[xDyWtBcSzBsZlTsoFjq@cwIleBohQjEkh@lAue@]cq@R_ZrZ_uIl@sWHmy@j@wY`BiY|Gmr@bHqe@hIae@rC}TzBiYhAmd@QmZcAyXme@kzJoUa}D_AyVCc\\zBo{@tHiaAzLqgB`E}YjFeVbEiNne@iuAxKoUtaB{~CbK{VrGqTrCkM|EcZ`aBglLz@_IlBo\\bAuf@nBgg@vCwYvE}XfEmQ`IcWhwAovDnyAimEjGeO~bBqlDdLkTdR{WxNoOlwAigAtTeNhI_E`{@o\\hKwFxLiInPeNxL{LzWc^vTsc@zMu`@r|@kqDnMwk@`EgXnCc]r@eS@u^qB}d@iGet@uD_r@k@ia@`@_a@z@wThBqWhGgi@vZ}gBrOgt@zk@o`CzFa\\pEwf@pModBbAgV`A{_AnBk^pBkPnE_WxJu\\`JuT~FgLdHmLdOuQpcG}`GpM{NlRiZzE_KdKkXlGkTjOgd@`DgIlLsTfF{HzOuRraAegAjH_L`jAwvB|Wee@xPoTvImIfLaJzQwKdXsNlMyItJ{IrKmMvIcNvIwQtI_YxC_OxBuOnAuOd@oOA_S}@kWsSsdEiAa`@Q}xHcBoi@mPqfDiAid@^egH]eYmEgyAMuZX{Z~CmnAC}]_LkiE}Fw`B?aKnAgSvJii@bJ{w@|WkpCbCg`@r@eUTu`@YoTqF}gBSs]l@e]v\\woFvDuo@hAi]Rw[iA}k@yXqaEk@gT`@c[`B{T`ByL~]{zBzEiStCeJvHyPhOoVdkE}~FnIaNrJeUnGaXzCa[rByr@dBoV~AkKhDmOhHeStJkQp\\md@bmA_{A~JiLnH{GjLkI|OgId{Bs~@xK_ExJmCzKoBppCg]vyAsX`o@aKtWkF`Ls@xFJbgB|HvI|A`GzB~EfDpw@pv@xKzFpEdArFl@pHIbGs@ntAqVlIcAfq@wAzhBaKdK\\nWjD|DbBzDbDvE`IxBdJpFnf@dDnLhDlG~f@po@~GlHda@~[rZlPnOhPbQpGrJ`JjDhBhEl@lCOtDgA~CyBzAqBzFqL~^}]jX}_@jDqDfCwAfFw@tDXfEhBzCxCbFtJzChE|XdWfD|E|WdiA~EvQ|FfLnKtLlEdKtA|AdDdB~O`FrKpAbFbBbF~EhLnQnHxE"
         ],
         "shitai": [
                 "ov~fFo~uyT|bA`O`o@pHxL^pr@UtLlApKvCli@dSlIbEfIxG`HhJnGdNvC`MzAjPMzS}@`J{C~Nq_AviD_HrSeYxu@aGpScE`TaCzSgMhuBgE~c@um@x{EaHba@gFxSqJ~YsJjU_JvP{g@~v@ccEj_G{e@`u@mPh\\qJvTsVfs@go@~`CiGnWiDlRyDrYyTj{ByFl`@eGzXgGvTeHtSgMpY}ObYgIrLyaC~{C{bAdrAoTx]_hD`yFoNz\\kK`]cIz`@sFva@oFhl@uChe@_Bdg@KfNhA`mEcDzuPj`@jvWLb[beEvv_Ah@hb@lD~sHpBbgC`HfcBvBhb@dD~a@zGxc@lFpVlIbXlHbStEhKxWxe@|P`UviE~{EnRvUz_@tm@nOb]`M|a@~CzN|_AnaG`pAzsItEx`@rDte@tAj[z@xt@uCnzKi@f[cB~_@yEvd@eDvUaGvZmH|YwOhe@{d@beAsGtPeKb\\uHhZoGx]yEd_@}B~WeCth@Mpk@rCpeBtBfo@`BnW|Hps@l}@pvFpYzdCpElr@d@vU?nWaB`b@iD~b@uHrh@sXxzAgGjg@sCz[_AxPsBpr@Ktc@NlPhCfp@zEvr@nAdKhGr`@rNpt@xoBzxI~GhXvHvVhMl]|_@v`A|InWfKf^xMdw@xBrQhCj^`Bph@?le@gCfdCd@nd@zBhd@zCx[rH|h@bH`\\dG|Uvg@pnBjJ~ZpKdYfM~W|M~UxS~Yve@ti@pQ~Q|HtF~JfF`IlC~JpB~NdAl^[lGYhZmD|pBmCjE@rQpAvo@AtG}A~CmBb^{`@xDiIfKcb@xCyG~D{D~c@eRdE}@j\\w@`kA}BdaAkAhKc@vUsCxIa@"
@@ -3025,7 +3079,7 @@
                 "{mhvGoszcW{KoJoGgHaCwE{AsHaBk]sB{NsNga@uBkEcE_FcKuHiEcEujA}tA_NwNgDyEeCmFyCsKaZg~AoGsb@kDqQkb@isAoJ{_@cHk]wEaYg~Bo~PkPooAcByPuBq_@_@oZJyQjAg\\jBkVvD_ZfEeUhH{XxIcWdL_V`L_RlNwQtLsL~LkJzPmKhUeJp[oFfKy@vKWnLFxvAfEdW@ja@qC`\\oFxV{Fhx@sX|iD_oA`YiMvVqPpTcSfIgJldAmsAdQaR~TcRtjPmzJ~]aWdNcNt`@ch@fpE}gG~PeQrUgRliBwfAd]yWfOkN~TgVnaBwqBbcAcpA|X}d@nIyQj}CcdG|r@ggAfD_EdoCgeErgCebE~X{b@jvF_iHz`AcuAbSe\\l|ByjDdRw\\ps@ktA~IcS|`@_jAhxCubJ|W{fA`v@usCpeA_kD`r@}}Bj^qjAnNch@~Hc]xyB_bK~Hgc@pFwg@dB}[f@kYKal@yA{^iEcg@k`@myBkt@uhEuHok@iCk\\mA_h@Wq\\t@ix@BibA`Cu|AfCkg@nBqWh`AcnHvq@{~FnIcm@p_Aq~EbNco@`qAymExjAq`F`Hc^bQknAfFg[tFaXnFkSzK}[xFkN`J{QnQiYpPkS~OkOlQwN~JcGrWwL`TiGhRqD~l@}EpxBkN~YyE|VsHvQeIlQwKrMuJrSeShGkH`PiU|JyPhKwT`HsQpEsNdsAabF~h@cnB|sBoaH|[qdAbOo]`Zkd@t_@ih@ph@}j@jd@qk@z_@as@fG_MzjBo`FhP_a@r^yx@`M_WdYme@f~AgpBvLcQnN{Wz{AmdD|}B{hFvu@ubBnMaWhNwl@jOq_AlWsbE`J{iDbBi~BdDqeB]kpCrGidLZqyBv@a_AX_SjZeaLv@}a@HiXcAwu@c[ekIiAid@KyYp@_|AfBcrCtBuu@tC_c@fGul@zGec@nIyb@~Kgb@lHyU`T_l@tJaZlnKkmYviAysCd^qcAh\\_iAlIu]pGa[~m@mlDxjAkpFzS{u@|Sck@lX{`@z_@a_@tW}Qf_HgtJpc@ui@xcA_y@lvCagCpvBsnBnpAmiAz{A}oBxRc[lQc[bOq]lHsT`Mwg@zHqi@pC}]fLecChC_`@~CeYxa@u|C~Ese@lBqb@jJc_DtCw`@vFed@tKah@~M}b@`Xaw@`F_M`e@otAnJc[|V_r@b_@sgAdM}f@lCeQjHui@lDqg@vAwe@Oir@y@_WyAyTuDo\\_Ps`AigA}fFaA}IaC}_@kAmIkIw_@_H}SgBiI"
         ],
         "jiqing": [
-                "ost_FaqjhU_FaCcFuC}EkDgEcEeD{EcG}KgDuJeByIiAsJ_@sJZkQlAkKxB_K`W{s@|sAwnDlRqd@p]aq@pQgXdg@ez@|GkM|LwXlMu^dFeRrF{V~EoY`B_MfDy^tBog@T{POq^yBci@yE{f@qEsYoh@qjCkEmZ{AyRe@mQCkSdA}X|AgQfBeMvZs_B~GgY`KuXdFiKtIyNjJuLdKiKnt@{n@rFgH~IuMtJcRzHeStFkStFk_@fBuYbHkfGTcZI}m@uBgi@cCm[cBaQeGwb@s\\{_BqJmg@gCeRoCw]sBgf@i@u[Nki@n@qUbK{`CdCew@V_YU}XiAya@cEci@g_AaoH{OajAwOsr@gUmv@{O{^sS{a@if@o}@mLsX_K{XsIoXiM{e@iIaa@kGea@uDiYuAqPaEmq@eAy`@Sqj@bTedK`Acz@]af@aOosDkGe}BpHehBv`AaqKrEux@Mu}@mAce@cg@mwJkH}v@}Kus@uKqd@wLma@kQge@yWej@wUe_@g[ic@s\\s\\s\\gZe_@wZiy@mu@sRkUwZub@ga@ow@yMc^kNcb@s\\grAye@iyB{Ts}@}VkjAul@ciCmKyz@cEci@cDm|@eC_lAcTyxH}Fk`CuGoxBwEsg@sL{w@oLcj@{Pyj@mTci@yWeg@s\\gi@yYij@{Vwp@}Rym@oMgi@{Kcx@}E_i@iB_d@}Aum@`DsiB`FcyA|LqwEvDoaA~Eih@|Fke@`Lmj@pXibAf\\ohA~YygAfNss@v|@_gFlQwaA~U}lAtSkp@hoAadDpQeh@tkCqzKzQy_Arv@iqFhOyaAbYoqBjgBo|LfRurAxEyb@bFeq@nCcx@lFmjC~CmnA`DigBlGupBnQkwClBuk@?cb@o@_h@wOeuDi@yg@t@m_@zCsr@vNuoCj@u_@nDsxTnDszOW{b@{JcfF@a`@b@k[fAeWpIgeA`VuaBbEy]lBgYzAi`@j@yURw[q@itHf@y`@zAs`@bGyt@xEo_@vFm]zDwRhKsc@lG}S~Ls^~U}i@pK{RxV}a@dV}[dJoKfZsZbVkTllFwlE`ZaX|_@uc@xT}[rNwU~N_ZrVym@xJ_[z^cuAnL_a@r[g}@xt@_oBvG{NdQu\\zmAopBv|BmpDlMcTzPg]tJcT|O_c@n`BckFjRwh@pOu]tgBaxDbi@olAvOif@bKu^ttAwlFbYqbAvlAs`DxLy^fKi_@pH}^pQ_dApgC_cOjIc_@fxBg}HjtHgcXj[ahAjJgZnOm`@zOq\\~Sc_@lXm`@fhD{tE|HiM|GmOhD{JbBmH|BsMtA}LfPsnBlR_oB~CcQ|BoIdJoU|FuJbPuQdKgIfM}GxWyIzv@gTvtCez@fYcLzWkNtz@ug@nKsFr`@uO|\\eJz|@aMrZyGt]yJzwBas@fh@{Q`n@kSxKkElKkFpZ_Rr\\_U|F_F~DgEbKgOvIgRtEiOdEgWj@_KHeO_@}OcFaw@{P}eDa@_Xl@ySzF}~@xDw[hIa_@j]idAtIk\\dEcV|Dm_@~Akd@Os]wAkXuTe`CaCsb@]eaAyPedGI}Ph@qG|@aGlCqHtCaFlCuChFyDpD{AvLoBn\\}AzGmB`KmH|BmCdCwEfb@mfAbDqExEaEpFmCvFwA|E_@xEF|HbBtD`BvEhDxb@td@xKzFlEdA~Ef@rHAdGq@hhAyR~RuCxs@cBdUqA",
+                "ost_FaqjhU_FaCcFuC}EkDgEcEeD{EcG}KgDuJeByIiAsJ_@sJZkQlAkKxB_K`W{s@|sAwnDlRqd@p]aq@pQgXdg@ez@|GkM|LwXlMu^dFeRrF{V~EoY`B_MfDy^tBog@T{POq^yBci@yE{f@qEsYoh@qjCkEmZ{AyRe@mQCkSdA}X|AgQfBeMvZs_B~GgY`KuXdFiKtIyNjJuLdKiKnt@{n@rFgH~IuMtJcRzHeStFkStFk_@fBuYvCmhCjC}|BTcZI}m@uBgi@cCm[cBaQeGwb@s\\{_BqJmg@gCeRoCw]sBgf@i@u[Nki@n@qUbK{`CdCew@V_YU}XiAya@cEci@g_AaoH{OajAwOsr@gUmv@{O{^sS{a@if@o}@mLsX_K{XsIoXiM{e@iIaa@kGea@uDiYuAqPaEmq@eAy`@Sqj@bTedK`Acz@]af@aOosDkGe}BpHehBv`AaqKrEux@Mu}@mAce@cg@mwJkH}v@}Kus@uKqd@wLma@kQge@yWej@wUe_@g[ic@s\\s\\s\\gZe_@wZiy@mu@sRkUwZub@ga@ow@yMc^kNcb@s\\grAye@iyB{Ts}@}VkjAul@ciCmKyz@cEci@cDm|@eC_lAcTyxH}Fk`CuGoxBwEsg@sL{w@oLcj@{Pyj@mTci@yWeg@s\\gi@yYij@{Vwp@}Rym@oMgi@{Kcx@}E_i@iB_d@}Aum@`DsiB`FcyA|LqwEvDoaA~Eih@|Fke@`Lmj@pXibAf\\ohA~YygAfNss@v|@_gFlQwaA~U}lAtSkp@hoAadDpQeh@tkCqzKzQy_Arv@iqFhOyaAbYoqBjgBo|LfRurAxEyb@bFeq@nCcx@lFmjC~CmnA`DigBlGupBnQkwClBuk@?cb@o@_h@wOeuDi@yg@t@m_@zCsr@vNuoCj@u_@nDsxTnDszOW{b@{JcfF@a`@b@k[fAeWpIgeA`VuaBbEy]lBgYzAi`@j@yURw[q@itHf@y`@zAs`@bGyt@xEo_@vFm]zDwRhKsc@lG}S~Ls^~U}i@pK{RxV}a@dV}[dJoKfZsZbVkTllFwlE`ZaX|_@uc@xT}[rNwU~N_ZrVym@xJ_[z^cuAnL_a@r[g}@xt@_oBvG{NdQu\\zmAopBv|BmpDlMcTzPg]tJcT|O_c@n`BckFjRwh@pOu]tgBaxDbi@olAvOif@bKu^ttAwlFbYqbAvlAs`DxLy^fKi_@pH}^pQ_dApgC_cOjIc_@fxBg}HjtHgcXj[ahAjJgZnOm`@zOq\\~Sc_@lXm`@fhD{tE|HiM|GmOhD{JbBmH|BsMtA}LfPsnBlR_oB~CcQ|BoIdJoU|FuJbPuQdKgIfM}GxWyIzv@gTvtCez@fYcLzWkNtz@ug@nKsFr`@uO|\\eJz|@aMrZyGt]yJzwBas@fh@{Q`n@kSxKkElKkFpZ_Rr\\_U|F_F~DgEbKgOvIgRtEiOdEgWj@_KHeO_@}OcFaw@{P}eDa@_Xl@ySzF}~@xDw[hIa_@j]idAtIk\\dEcV|Dm_@~Akd@Os]wAkXuTe`CaCsb@]eaAyPedGI}Ph@qG|@aGlCqHtCaFlCuChFyDpD{AvLoBn\\}AzGmB`KmH|BmCdCwEfb@mfAbDqExEaEpFmCvFwA|E_@xEF|HbBtD`BvEhDxb@td@xKzFlEdA~Ef@rHAdGq@hhAyR~RuCxs@cBdUqA",
                 "w~z_F_ufhUpFwFtNkW`_AeyAhVoe@f`@caAfCiGpCqGpCuGjCsG`CoG"
         ],
         "qingyan": [
@@ -3519,6 +3573,15 @@
         ],
         "mixiong_spur": [
                 "ulkmFsn}cUmhCsdBgh@k[oIaG_GkFwKsNgF}JcE{K}E}S_BsM}@qUKmmA"
+        ],
+        "qinshen": [
+                "op|rFymzxUyBk`Cn@_YnBwMxEoO|U{_@bDyHbCqM^oI_G}yF{AiTyLed@wCqNqFk^aFmk@eTuaAgCiG}KkPqEyKkQybAcDoLkf@ypAyO}VaD}GuVkp@sIcYcZgq@kG_We`@wnAoE}MgQgc@{We`Awn@}lDkFaTkHqS_KaTyJ{NkLiNkWkSwkFceCkMwGiYsRkMgKmWqXwQeVmUu`@yQwb@c{FyqO_P{_@sNeXwW_`@mcAgnAapAsmBkUma@aIeQ_\\i|@yMc\\_lF_vLeZkj@sdAi}AwOi\\_{ByjFsk@mlB{E{MmMcYqIaPux@ymAoQk\\gjB{wD}Q{\\yReYqkAguAi`@ch@oOcUkOeWq`@iy@_NyUcs@c_AcJwOqyBemFyU}m@}_ByyEgIgXez@e~CyGkRiM{XuM{SsqBokCySy\\maAwdBcZma@ui@_n@cKqJ}}BwhBii@uc@yeByzAoc@cb@i~@mt@ig@u_@ua@g]}McNwsAs}Am_@i]coAaaA_VeUcNcQ_c@yq@}MyQeYeYe_@iU{X}KeSwEwh@cGc}Bc[uVsEeUuH}Y}Ou]wToWiSqpAitAwPuOmSaNg~@gf@iUyN_RyO_OaP{_BwzBmGeKiRw_@ao@ezAaLyTglAslBgMkOuRsQkHqF_aAum@cIsGcS_SsTgZqsBk}CuReTkTiPi|@sh@wOqKqr@{i@yNcMw|@s~@{_Aoy@sMkNiP{SmS{YiMcUyr@owAev@ccBqOg_@qK_XqKk]ia@_nBoGkTmQuc@sQiZklA}{Aa^aj@sM}UgqAeaBqNsV_K{UyZc{@wOo[aMuQyRuSy|F_{EyV{WaOqToJoRy|CopH{G}SaKea@kLw`@oEmM}L{W}Uo]aHwHifAuaAu[i[}sCqxCuLaRyIsPqMy[{Iw]yGeb@qCgc@qBs_AyC{[{Fw_@wG{VeJmW}IoQ{LaS_f@ko@mKoL{N{M}|BskB}JuKgIwKiKgQyHcPmJeWe^ceA{GaYwC{NgDqYgJkeAgCgReQav@qqCu`IaYuk@koAqkB}T_XeaAgdAeo@_s@sNmR}KcRcKcVuxByvGwHeSce@wfAmIsWaHqZiCiP{C{[gFm{@iBcSyC}SwKyd@k_@mdAmKm_@oHi`@qS{yAeO}o@qKq[iuEotKsMw\\qOgk@mXqwAcFsT}GqUelEq~LyL{_@}Kwd@myAaxGk\\gkAov@mhCq~AqpFmI}ZeFsU_Gc_@eEu`@kCme@o@kf@xAiz@zQygF`@m\\_AgeAq]umQkNgxHi@yh@_RqqJsA_a@qCy^iXmxCuEq\\iaDgzP{UgeAw_@y}Ae\\aaB_Js_@}y@gnCcU{|@}iBoxIqoH_mY_Rug@iaAw|B_HoRoLy`@uJ}b@}F_^uE_c@wB{[cA}X_@c`@R{\\zC}xBYob@sA_\\_Iay@eHoa@gFcTiGaUqQaf@gH{Pac@{|@{K_YoIqXwh@iuBkM{d@wjAqsDefBonFcf@wvAeQwb@sTwc@cuA}_CoQ}_@mLm[eNih@mVesAcKed@gOsd@{JeVguFmhLcHgMy{JiqPotAunCmJqPuu@_jAogA__BuP}WyMwVw|CgaHuQi]gbBwlC}Zim@cY}t@woBmvG{Ruk@oT{e@sPsZgdAiwAeRm_@kJ_XcHgYeIaf@iLsmAMcR`@eLjAkLlCmNrFuPxIsOd^sa@pg@cq@|OuUtlAozBrG{NjEiN~CcOd_AiaGnAsL|Aw^_@kM{BeHoIuLoCqHcOiaAyMck@"
+        ],
+        "beijing_bjn_spur": [
+                "kcprFsnqeUIqYhBge@l@mFj@iB~@gBdAqA|AeA~@a@jB[pIWfKM`BP`Cn@tBlAxAtA`MdObGvE`F|B~PzGp^xKvBz@dDhBlEhDxAxA|DfFpNlSfExGfBnDzA`EpAtFx@jJzBpk@hPxkBlDlc@HpHE|RH~B|@tFhAzCvKfQ"
+        ],
+        "huangdong_spur": [
+                "gmh_Fwr`jUFxF{BprBk@fWo@zJqArM{AxJeEjTk@jFOzETnJjArIzLld@|CtHzD|FzDvD`EvCndAfq@hGtCtFvA~Hl@hEG~ToCrTiB`QgC`I]lHTbTxBbSRrDp@tB|@pErDrB`D|@vBvBjJxMdt@rAtEdShk@"
         ]
 };
 
@@ -3832,6 +3895,14 @@
         return 'text-slate-500 bg-slate-100 border-slate-200';
     }
 
+    let currentTrainFilter = 'all';
+    let sidebarTrainDomRefs = [];
+
+    function setTrainFilter(filterKey) {
+        currentTrainFilter = filterKey;
+        updateStatsAndSidebar();
+    }
+
     function renderSidebarList(activeLines, activeLineIds, activeStations) {
         const container = document.getElementById('sidebarListContainer');
         if (!container) return;
@@ -3839,53 +3910,109 @@
         const q = currentSearchQuery.trim().toLowerCase();
 
         if (currentTab === 'train') {
-            const matchedTrains = compiledTrains.filter(tr => {
+            sidebarTrainDomRefs = [];
+            const bj = epochToBeijingParts(getCurrentSimEpochMs());
+            const unassignedList = Array.isArray(window.UNASSIGNED_TRAIN_CODES) ? window.UNASSIGNED_TRAIN_CODES : [];
+
+            // 预计算全部 88 个车次号当前状态以统计筛选标签数量
+            let cntAll = 0, cntActive = 0, cntRunning = 0, cntStationary = 0;
+            const evaluatedEntries = sidebarTrainEntries.map(entry => {
+                const st = evaluateTrainStateAtSec(entry.train, bj.secOfDay);
+                return { entry, st };
+            });
+
+            const queryFiltered = evaluatedEntries.filter(({ entry }) => {
                 if (!q) return true;
+                const tr = entry.train;
                 const stopMatch = tr.stops.some(s =>
                     s.station.toLowerCase().includes(q) || s.shortName.toLowerCase().includes(q)
                 );
-                return tr.code.toLowerCase().includes(q) ||
+                return entry.singleCode.toLowerCase().includes(q) ||
+                       tr.code.toLowerCase().includes(q) ||
                        tr.origin.toLowerCase().includes(q) ||
                        tr.destination.toLowerCase().includes(q) ||
                        tr.lineName.toLowerCase().includes(q) ||
                        stopMatch;
             });
 
-            if (matchedTrains.length === 0) {
+            queryFiltered.forEach(({ st }) => {
+                cntAll++;
+                if (st.active) {
+                    cntActive++;
+                    if (st.statusKey === 'running') cntRunning++;
+                    else cntStationary++;
+                }
+            });
+
+            const finalEntries = queryFiltered.filter(({ st }) => {
+                if (currentTrainFilter === 'active') return st.active;
+                if (currentTrainFilter === 'running') return st.active && st.statusKey === 'running';
+                if (currentTrainFilter === 'stationary') return st.active && st.statusKey !== 'running';
+                return true;
+            });
+
+            const filterPillCls = (key) => currentTrainFilter === key
+                ? 'px-2 py-1 rounded-md text-[10.5px] font-bold bg-[#dc2626] text-white border border-[#dc2626] transition cursor-pointer'
+                : 'px-2 py-1 rounded-md text-[10.5px] font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition cursor-pointer';
+
+            const filterBarHtml = `
+                <div class="grid grid-cols-4 gap-1 bg-slate-100/90 p-1 rounded-lg border border-slate-200/80">
+                    <button onclick="setTrainFilter('all')" class="${filterPillCls('all')}">全部 <span data-tf-cnt="all">${cntAll}</span></button>
+                    <button onclick="setTrainFilter('active')" class="${filterPillCls('active')}">显示 <span data-tf-cnt="active">${cntActive}</span></button>
+                    <button onclick="setTrainFilter('running')" class="${filterPillCls('running')}">运行 <span data-tf-cnt="running">${cntRunning}</span></button>
+                    <button onclick="setTrainFilter('stationary')" class="${filterPillCls('stationary')}">停/候 <span data-tf-cnt="stationary">${cntStationary}</span></button>
+                </div>
+            `;
+
+            const matchedUnassigned = q
+                ? unassignedList.filter(c => c.toLowerCase() === q || c.toLowerCase().includes(q))
+                : [];
+
+            if (finalEntries.length === 0) {
+                const unassignedHint = matchedUnassigned.length > 0
+                    ? `<div class="mt-3 text-left bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-2.5 text-[11px] leading-relaxed">
+                           <b>${matchedUnassigned.join('、')}</b> 为当前 12306 全国铁路运行图留空车次号（暂未图定开行）。G1–G100 中共开行 88 个车次号。
+                       </div>`
+                    : '';
                 container.innerHTML = `
-                    <div class="text-center py-10 text-slate-400 text-xs">
+                    ${filterBarHtml}
+                    <div class="text-center py-8 text-slate-400 text-xs">
                         <i class="fa-solid fa-train text-2xl mb-2 block opacity-40"></i>
-                        未找到匹配的车次信息
+                        当前筛选条件下暂无匹配车次
+                        ${unassignedHint}
                     </div>
                 `;
                 return;
             }
 
-            const bj = epochToBeijingParts(getCurrentSimEpochMs());
-            container.innerHTML = matchedTrains.map(tr => {
-                const st = evaluateTrainStateAtSec(tr, bj.secOfDay);
+            const cardsHtml = finalEntries.map(({ entry, st }) => {
+                const tr = entry.train;
                 const badgeCls = getStatusBadgeClasses(st.statusKey, 'light');
                 const detailTxt = st.active ? st.sectionText : st.reason;
                 const stopNames = tr.stops.map(s => s.shortName).join(' — ');
+                const multiCodeTag = tr.codes && tr.codes.length > 1
+                    ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 border border-slate-200 shrink-0">联程 ${tr.code}</span>`
+                    : '';
                 return `
-                    <div onclick="locateTrainFromSidebar('${tr.code}')" data-sidebar-train-card="${tr.code}" class="bg-white rounded-lg border border-slate-200/90 p-3 hover:border-[#dc2626] hover:shadow-xs cursor-pointer transition space-y-2">
-                        <div class="flex items-center justify-between gap-2">
-                            <div class="flex items-center gap-2 min-w-0">
-                                <span class="px-2 py-0.5 rounded bg-[#0f172a] text-white text-xs font-extrabold tracking-wide shrink-0">${tr.code}</span>
+                    <div onclick="locateTrainFromSidebar('${entry.singleCode}')" data-sidebar-train-card="${entry.singleCode}" class="bg-white rounded-lg border border-slate-200/90 p-2.5 hover:border-[#dc2626] hover:shadow-xs cursor-pointer transition space-y-1.5">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <span class="px-2 py-0.5 rounded bg-[#0f172a] text-white text-xs font-extrabold tracking-wide shrink-0">${entry.singleCode}</span>
                                 <span class="text-xs font-bold text-slate-800 truncate">${tr.origin} → ${tr.destination}</span>
+                                ${multiCodeTag}
                             </div>
-                            <span data-sidebar-train-badge="${tr.code}" class="text-[10.5px] font-bold px-2 py-0.5 rounded border shrink-0 ${badgeCls}">${st.statusLabel}</span>
+                            <span data-sidebar-train-badge="${entry.singleCode}" class="text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${badgeCls}">${st.statusLabel}</span>
                         </div>
                         <div class="flex items-center justify-between text-[11px] text-slate-600">
-                            <span>${tr.lineName}</span>
-                            <span class="font-mono text-slate-500">${tr.depTime} 始发 – ${tr.arrTime} 终到 (${tr.durationText})</span>
+                            <span class="truncate pr-2">${tr.lineName}</span>
+                            <span class="font-mono text-[10.5px] text-slate-500 shrink-0">${tr.depTime}–${tr.arrTime} (${tr.durationText})</span>
                         </div>
-                        <div class="text-[10.5px] text-slate-400 leading-relaxed bg-slate-50 px-2 py-1.5 rounded border border-slate-100">
-                            途经停站：${stopNames}
+                        <div class="text-[10px] text-slate-400 leading-relaxed bg-slate-50 px-2 py-1 rounded border border-slate-100 truncate" title="${stopNames}">
+                            停站：${stopNames}
                         </div>
-                        <div class="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px]">
-                            <span data-sidebar-train-detail="${tr.code}" class="text-slate-600 font-medium truncate pr-2">${detailTxt}</span>
-                            <span class="text-[#dc2626] font-semibold shrink-0 flex items-center gap-1 text-[10.5px]">
+                        <div class="flex items-center justify-between pt-1 border-t border-slate-100 text-[10.5px]">
+                            <span data-sidebar-train-detail="${entry.singleCode}" class="text-slate-600 font-medium truncate pr-2">${detailTxt}</span>
+                            <span class="text-[#dc2626] font-semibold shrink-0 flex items-center gap-1">
                                 <i class="fa-solid fa-location-crosshairs"></i>
                                 <span>定位</span>
                             </span>
@@ -3893,6 +4020,20 @@
                     </div>
                 `;
             }).join('');
+
+            const footerNote = (!q && currentTrainFilter === 'all' && unassignedList.length > 0)
+                ? `<div class="text-[10.5px] text-slate-400 bg-white rounded-lg border border-slate-200/80 p-2.5 leading-relaxed">
+                       <span class="font-semibold text-slate-600">12306 图定说明：</span>G1–G100 序列中共开行 <b>${sidebarTrainEntries.length}</b> 个车次号（对应 <b>${compiledTrains.length}</b> 列实体运行交路，含跨线上下行变更车次）；其余 ${unassignedList.length} 个车次号（${unassignedList.join('、')}）在当前 12306 全国运行图中为空号预留。
+                   </div>`
+                : '';
+
+            container.innerHTML = `${filterBarHtml}${cardsHtml}${footerNote}`;
+
+            sidebarTrainDomRefs = finalEntries.map(({ entry }) => ({
+                train: entry.train,
+                badgeEl: container.querySelector(`[data-sidebar-train-badge="${entry.singleCode}"]`),
+                detailEl: container.querySelector(`[data-sidebar-train-detail="${entry.singleCode}"]`)
+            }));
             return;
         }
 
@@ -3980,13 +4121,49 @@
 
     function syncSidebarTrainCardsLive(bj) {
         if (currentTab !== 'train') return;
-        compiledTrains.forEach(tr => {
-            const badgeEl = document.querySelector(`[data-sidebar-train-badge="${tr.code}"]`);
-            const detailEl = document.querySelector(`[data-sidebar-train-detail="${tr.code}"]`);
+        let cntAll = 0, cntActive = 0, cntRunning = 0, cntStationary = 0;
+        const q = currentSearchQuery.trim().toLowerCase();
+
+        sidebarTrainEntries.forEach(entry => {
+            if (q) {
+                const tr = entry.train;
+                const stopMatch = tr.stops.some(s =>
+                    s.station.toLowerCase().includes(q) || s.shortName.toLowerCase().includes(q)
+                );
+                const ok = entry.singleCode.toLowerCase().includes(q) ||
+                           tr.code.toLowerCase().includes(q) ||
+                           tr.origin.toLowerCase().includes(q) ||
+                           tr.destination.toLowerCase().includes(q) ||
+                           tr.lineName.toLowerCase().includes(q) ||
+                           stopMatch;
+                if (!ok) return;
+            }
+            const st = evaluateTrainStateAtSec(entry.train, bj.secOfDay);
+            cntAll++;
+            if (st.active) {
+                cntActive++;
+                if (st.statusKey === 'running') cntRunning++;
+                else cntStationary++;
+            }
+        });
+
+        const container = document.getElementById('sidebarListContainer');
+        if (container) {
+            const elAll = container.querySelector('[data-tf-cnt="all"]');
+            const elAct = container.querySelector('[data-tf-cnt="active"]');
+            const elRun = container.querySelector('[data-tf-cnt="running"]');
+            const elSta = container.querySelector('[data-tf-cnt="stationary"]');
+            if (elAll) elAll.textContent = cntAll;
+            if (elAct) elAct.textContent = cntActive;
+            if (elRun) elRun.textContent = cntRunning;
+            if (elSta) elSta.textContent = cntStationary;
+        }
+
+        sidebarTrainDomRefs.forEach(({ train, badgeEl, detailEl }) => {
             if (!badgeEl && !detailEl) return;
-            const st = evaluateTrainStateAtSec(tr, bj.secOfDay);
+            const st = evaluateTrainStateAtSec(train, bj.secOfDay);
             if (badgeEl) {
-                const nextCls = `text-[10.5px] font-bold px-2 py-0.5 rounded border shrink-0 ${getStatusBadgeClasses(st.statusKey, 'light')}`;
+                const nextCls = `text-[10px] font-bold px-1.5 py-0.5 rounded border shrink-0 ${getStatusBadgeClasses(st.statusKey, 'light')}`;
                 if (badgeEl.className !== nextCls) badgeEl.className = nextCls;
                 if (badgeEl.textContent !== st.statusLabel) badgeEl.textContent = st.statusLabel;
             }
@@ -4231,9 +4408,18 @@
         ormPane.style.zIndex = '450';
         ormPane.style.pointerEvents = 'none';
 
-        // 实时运行列车专属顶层窗格：置于所有线路与车站标签 (650) 之上
-        const liveTrainPane = map.createPane('liveTrainPane');
-        liveTrainPane.style.zIndex = '680';
+        // 实时列车指引红线独立底层窗格：严格置于车次信息牌 (684) 与列车图标 (692) 之下，杜绝红线压盖矩形框文字
+        const liveTrainLeaderPane = map.createPane('liveTrainLeaderPane');
+        liveTrainLeaderPane.style.zIndex = '676';
+        liveTrainLeaderPane.style.pointerEvents = 'none';
+
+        // 实时列车信息牌窗格：置于车站标签 (650) 及指引线 (676) 之上、列车方向三角图标 (692) 之下，确保车次信息永不遮挡列车图标本身
+        const liveTrainLabelPane = map.createPane('liveTrainLabelPane');
+        liveTrainLabelPane.style.zIndex = '684';
+
+        // 实时运行列车方向三角专属顶层窗格：始终置于所有线路、车站标签与车次信息牌之上
+        const liveTrainIconPane = map.createPane('liveTrainIconPane');
+        liveTrainIconPane.style.zIndex = '692';
 
         // 免 Key 稳定瓦片底图：严格设置 maxNativeZoom 与 maxZoom 防止超出数据源层级出现无数据灰图
         baseLayers.topo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
@@ -4268,17 +4454,23 @@
         hsrTrackLayerGroup = L.layerGroup().addTo(map);
         stationMarkerLayerGroup = L.layerGroup().addTo(map);
 
-        // 按缩放层级动态切换车站显示密度（z<=6 仅省会车站 -> z=7/8 全部车站圆点 -> z>=9 全部站名）
+        // 按缩放层级动态切换车站显示密度（z<=6 仅省会车站 -> z=7/8 全部车站圆点 -> z>=9 全部站名）并重排列车防重叠信息牌
         map.on('zoomend', () => {
-            if (isFlyingToStation) return;
-            const nextTier = getZoomDisplayTier(map.getZoom());
-            if (nextTier !== lastZoomTier) {
-                const openName = focusedStationName;
-                renderMapLayers();
-                if (openName && stationMarkerMap[openName]) {
-                    stationMarkerMap[openName].openPopup();
+            if (!isFlyingToStation) {
+                const nextTier = getZoomDisplayTier(map.getZoom());
+                if (nextTier !== lastZoomTier) {
+                    const openName = focusedStationName;
+                    renderMapLayers();
+                    if (openName && stationMarkerMap[openName]) {
+                        stationMarkerMap[openName].openPopup();
+                    }
                 }
             }
+            layoutVisibleTrainLabels();
+        });
+
+        map.on('moveend', () => {
+            layoutVisibleTrainLabels();
         });
 
         ALL_LINES.forEach(line => {
@@ -4299,10 +4491,17 @@
     let isRealtimeSync = true;               // 是否处于真实北京时间同步状态
     let isClockRunning = true;               // 秒针是否持续走动（手动切换任意时间仍保持 true 走表）
     let pausedEpochMs = null;                // 仅当点击暂停键时记录冻结时间戳
+    let liveTrainDisplayMode = 'auto';       // 'off': 关闭显示 | 'mini': 只显示列车标号 | 'auto': 自动展开全量信息牌 (z<=7紧凑 / z>=8展开)
     let showLiveTrains = true;
-    let followTrainCode = null;
-    let liveTrainLayerGroup = null;
+    let focusedTrainNo = null;
+    let followTrainNo = null;
+    let hoveredTrainNo = null;
+    let hoverClearTimer = null;
+    let liveTrainLeaderGroup = null;
+    let liveTrainIconGroup = null;
+    let liveTrainLabelGroup = null;
     let compiledTrains = [];
+    let sidebarTrainEntries = [];
     let liveTrainMarkers = {};
     let liveClockTimer = null;
 
@@ -4353,14 +4552,15 @@
         return Date.UTC(year, month - 1, day, hour, minute, second) - BJ_TZ_OFFSET_MS;
     }
 
-    // 将车站坐标投影到连续轨道折线上，返回距起点的精确里程 (米)
-    function projectStationArcMeters(lat, lng, pts, cumMeters) {
+    // 从指定最小折线段下标起单调投影车站坐标，返回距起点的精确里程 (米) 与命中的折线段下标
+    function projectStationArcMetersFrom(lat, lng, pts, cumMeters, minSegIdx = 0) {
         let bestDist = Infinity;
-        let bestArc = 0;
-        for (let i = 0; i < pts.length - 1; i++) {
+        let bestArc = cumMeters[Math.min(minSegIdx, cumMeters.length - 1)] || 0;
+        let bestIdx = minSegIdx;
+        const cosLat = Math.cos(lat * Math.PI / 180.0);
+        for (let i = minSegIdx; i < pts.length - 1; i++) {
             const ax = pts[i][0], ay = pts[i][1];
             const bx = pts[i + 1][0], by = pts[i + 1][1];
-            const cosLat = Math.cos(((ax + bx) * 0.5) * Math.PI / 180.0);
             const dx = bx - ax;
             const dy = (by - ay) * cosLat;
             const px = lat - ax;
@@ -4374,9 +4574,10 @@
                 bestDist = d;
                 const segLen = cumMeters[i + 1] - cumMeters[i];
                 bestArc = cumMeters[i] + t * segLen;
+                bestIdx = i;
             }
         }
-        return bestArc;
+        return { arcM: bestArc, segIdx: bestIdx };
     }
 
     // 根据累计里程 sMeters 插值精确经纬度，并用前后滑窗计算平滑前进方位角 (0°=正北，顺时针)
@@ -4415,26 +4616,43 @@
         return { lat: pos[0], lng: pos[1], bearing };
     }
 
-    // 从外部 train_timetables.js 编译列车真实轨道弧长表与各站间余弦 S 曲线加减速动力学参数
+    // 从外部 train_timetables.js 编译 G1–G100 真实轨道弧长表与各站间余弦 S 曲线加减速动力学参数
     function compileTrainDefinitions() {
         const stLookup = {};
         ALL_STATIONS.forEach(s => { stLookup[s.name] = s; });
 
         const sourceTimetables = Array.isArray(window.TRAIN_TIMETABLES) ? window.TRAIN_TIMETABLES : [];
 
-        compiledTrains = sourceTimetables.map(def => {
+        compiledTrains = sourceTimetables.map((def, defIdx) => {
             const mergedPts = [];
-            def.lineIds.forEach(lid => {
-                const segs = osmTrackGeometries[lid] || getFallbackCorridorGeom(lid);
-                segs.forEach(seg => {
-                    seg.forEach(pt => {
+            if (Array.isArray(def.routeSlices) && def.routeSlices.length > 0) {
+                def.routeSlices.forEach(([lid, sIdx, pStart, pEnd]) => {
+                    const segs = osmTrackGeometries[lid] || getFallbackCorridorGeom(lid);
+                    const seg = segs && segs[sIdx];
+                    if (!seg || seg.length === 0) return;
+                    const sub = pStart <= pEnd
+                        ? seg.slice(pStart, pEnd + 1)
+                        : seg.slice(pEnd, pStart + 1).reverse();
+                    sub.forEach(pt => {
                         if (mergedPts.length === 0 ||
                             haversineMeters(mergedPts[mergedPts.length - 1][0], mergedPts[mergedPts.length - 1][1], pt[0], pt[1]) > 0.5) {
                             mergedPts.push(pt);
                         }
                     });
                 });
-            });
+            } else if (Array.isArray(def.lineIds)) {
+                def.lineIds.forEach(lid => {
+                    const segs = osmTrackGeometries[lid] || getFallbackCorridorGeom(lid);
+                    segs.forEach(seg => {
+                        seg.forEach(pt => {
+                            if (mergedPts.length === 0 ||
+                                haversineMeters(mergedPts[mergedPts.length - 1][0], mergedPts[mergedPts.length - 1][1], pt[0], pt[1]) > 0.5) {
+                                mergedPts.push(pt);
+                            }
+                        });
+                    });
+                });
+            }
 
             const cumMeters = [0];
             for (let i = 1; i < mergedPts.length; i++) {
@@ -4443,13 +4661,27 @@
                 );
             }
 
+            let minSegIdx = 0;
             const stopsCompiled = def.stops.map(st => {
                 const stObj = stLookup[st.station];
-                const arcM = stObj ? projectStationArcMeters(stObj.lat, stObj.lng, mergedPts, cumMeters) : 0;
+                let arcM = cumMeters[Math.min(minSegIdx, cumMeters.length - 1)] || 0;
+                if (stObj && mergedPts.length >= 2) {
+                    const proj = projectStationArcMetersFrom(stObj.lat, stObj.lng, mergedPts, cumMeters, minSegIdx);
+                    arcM = proj.arcM;
+                    minSegIdx = Math.max(minSegIdx, proj.segIdx);
+                }
+                const dayOffsetSec = (st.dayDiff || 0) * 86400;
+                const arrBase = parseTimeToSeconds(st.arr);
+                const depBase = parseTimeToSeconds(st.dep);
+                const arrSec = arrBase !== null ? (arrBase + dayOffsetSec) : null;
+                let depSec = depBase !== null ? (depBase + dayOffsetSec) : null;
+                if (arrSec !== null && depSec !== null && depSec < arrSec) {
+                    depSec += 86400;
+                }
                 return {
                     ...st,
-                    arrSec: parseTimeToSeconds(st.arr),
-                    depSec: parseTimeToSeconds(st.dep),
+                    arrSec,
+                    depSec,
                     arcM
                 };
             });
@@ -4467,7 +4699,7 @@
             for (let i = 0; i < stopsCompiled.length - 1; i++) {
                 const sA = stopsCompiled[i];
                 const sB = stopsCompiled[i + 1];
-                const dt = sB.arrSec - sA.depSec;
+                const dt = Math.max(1, sB.arrSec - sA.depSec);
                 const ds = Math.abs(sB.arcM - sA.arcM);
                 const dirSign = sB.arcM >= sA.arcM ? 1 : -1;
 
@@ -4502,9 +4734,13 @@
 
             const firstDepSec = stopsCompiled[0].depSec;
             const lastArrSec = stopsCompiled[stopsCompiled.length - 1].arrSec;
+            const trainKey = def.trainNo || def.code || `TRAIN_${defIdx}`;
+            const codeList = Array.isArray(def.codes) && def.codes.length > 0 ? def.codes : [def.code];
 
             return {
                 ...def,
+                trainNo: trainKey,
+                codes: codeList,
                 pts: mergedPts,
                 cumMeters,
                 stops: stopsCompiled,
@@ -4518,18 +4754,37 @@
                 visibleEndSec: lastArrSec + 10 * 60     // 到达终点站后保留图标 10 分钟后消失
             };
         });
+
+        // 展开生成按 G1..G100 数值升序排列的侧边栏车次卡片索引（含跨线双车次各自独立入口）
+        const entries = [];
+        compiledTrains.forEach(train => {
+            train.codes.forEach(singleCode => {
+                const num = parseInt(String(singleCode).replace(/\D+/g, ''), 10) || 9999;
+                entries.push({ singleCode, num, train });
+            });
+        });
+        entries.sort((a, b) => a.num - b.num || a.singleCode.localeCompare(b.singleCode));
+        sidebarTrainEntries = entries;
     }
 
-    // 计算某趟列车在当天第 secOfDay 秒时的空间位置、朝向角与三态状态（待发车 / 运行中 / 已到达）
-    function evaluateTrainStateAtSec(train, secOfDay) {
+    // 计算某趟列车在当天第 rawSecOfDay 秒时的空间位置、朝向角与三态状态（待发车 / 运行中 / 已到达）
+    function evaluateTrainStateAtSec(train, rawSecOfDay) {
         if (currentYear < train.minYear) {
             return {
                 active: false,
                 statusKey: 'inactive',
                 statusLabel: '不在运行时刻',
-                reason: `${train.minYear}年前${train.lineName}尚未开通`
+                reason: `${train.minYear}年前所经新线尚未全部开通`
             };
         }
+
+        let secOfDay = rawSecOfDay;
+        if (secOfDay < train.visibleStartSec && (secOfDay + 86400) >= train.visibleStartSec && (secOfDay + 86400) <= train.visibleEndSec) {
+            secOfDay += 86400;
+        } else if (secOfDay > train.visibleEndSec && (secOfDay - 86400) >= train.visibleStartSec && (secOfDay - 86400) <= train.visibleEndSec) {
+            secOfDay -= 86400;
+        }
+
         if (secOfDay < train.visibleStartSec || secOfDay > train.visibleEndSec) {
             return {
                 active: false,
@@ -4553,6 +4808,7 @@
                 phase: 'boarding',
                 statusKey: 'waiting',
                 statusLabel: '待发车',
+                activeCode: train.stops[0].legCode || train.code,
                 lat: pose.lat,
                 lng: pose.lng,
                 bearing: pose.bearing,
@@ -4573,6 +4829,7 @@
                 phase: 'arrived',
                 statusKey: 'arrived',
                 statusLabel: '已到达',
+                activeCode: train.stops[lastIdx].legCode || train.code,
                 lat: pose.lat,
                 lng: pose.lng,
                 bearing: pose.bearing,
@@ -4597,6 +4854,7 @@
                     statusKey: 'dwell',
                     statusLabel: `停靠 ${st.shortName} (${remSec}s后发车)`,
                     popupStatusLabel: `停靠 ${st.shortName}`,
+                    activeCode: st.legCode || train.code,
                     lat: pose.lat,
                     lng: pose.lng,
                     bearing: pose.bearing,
@@ -4641,6 +4899,7 @@
                     phase: 'running',
                     statusKey: 'running',
                     statusLabel: '运行中',
+                    activeCode: seg.toStop.legCode || seg.fromStop.legCode || train.code,
                     lat: pose.lat,
                     lng: pose.lng,
                     bearing: pose.bearing,
@@ -4661,7 +4920,7 @@
         const totalKm = (train.totalRunMeters / 1000.0).toFixed(1);
         const wrapper = document.createElement('div');
         wrapper.className = 'font-sans text-slate-800 select-none';
-        wrapper.setAttribute('data-train-popup', train.code);
+        wrapper.setAttribute('data-train-popup', train.trainNo);
 
         const stopRowsHtml = train.stops.map((st, idx) => {
             const arrTxt = st.arr || '始发';
@@ -4683,7 +4942,7 @@
             <div class="bg-[#0f172a] text-white pl-3.5 pr-7 py-2.5 flex items-center justify-between gap-2">
                 <div class="min-w-0">
                     <div class="text-[13px] font-bold whitespace-nowrap truncate">${train.code} 次 · ${train.origin} → ${train.destination}</div>
-                    <div class="text-[10.5px] text-slate-300 mt-0.5 whitespace-nowrap">${train.lineName} · 全程 ${totalKm} km (${train.durationText})</div>
+                    <div class="text-[10.5px] text-slate-300 mt-0.5 whitespace-nowrap truncate">${train.lineName} · ${totalKm} km (${train.durationText})</div>
                 </div>
                 <span data-role="status-badge" class="text-[10.5px] bg-[#dc2626] text-white px-2 py-0.5 rounded font-bold whitespace-nowrap shrink-0">运行中</span>
             </div>
@@ -4725,7 +4984,7 @@
     function syncTrainPopupDOM(popupEl, train, state, bjTimeStr) {
         if (!popupEl || !state || !state.active) return;
 
-        const pct = Math.min(100, Math.max(0, (state.traveledKm / state.totalKm) * 100)).toFixed(1);
+        const pct = Math.min(100, Math.max(0, (state.traveledKm / Math.max(0.1, state.totalKm)) * 100)).toFixed(1);
         const headerBadgeTxt = state.popupStatusLabel || state.statusLabel;
         const statusBadge = popupEl.querySelector('[data-role="status-badge"]');
         if (statusBadge) {
@@ -4803,8 +5062,432 @@
         });
     }
 
+    function rectOverlapArea(a, b) {
+        const ox = Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1);
+        if (ox <= 0) return 0;
+        const oy = Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1);
+        return oy > 0 ? ox * oy : 0;
+    }
+
+    function segmentsProperlyIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+        const ccw = (p1x, p1y, p2x, p2y, p3x, p3y) =>
+            (p3y - p1y) * (p2x - p1x) > (p2y - p1y) * (p3x - p1x);
+        return (ccw(ax, ay, cx, cy, dx, dy) !== ccw(bx, by, cx, cy, dx, dy)) &&
+               (ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy));
+    }
+
+    function setHoverTrain(key) {
+        if (hoverClearTimer) {
+            clearTimeout(hoverClearTimer);
+            hoverClearTimer = null;
+        }
+        if (hoveredTrainNo !== key) {
+            hoveredTrainNo = key;
+            layoutVisibleTrainLabels();
+        }
+    }
+
+    function scheduleClearHoverTrain(key) {
+        if (hoverClearTimer) clearTimeout(hoverClearTimer);
+        hoverClearTimer = setTimeout(() => {
+            if (hoveredTrainNo === key) {
+                hoveredTrainNo = null;
+                layoutVisibleTrainLabels();
+            }
+        }, 75);
+    }
+
+    function removeTrainMarkerRecord(key) {
+        const rec = liveTrainMarkers[key];
+        if (!rec) return;
+        if (liveTrainLeaderGroup && rec.leaderMarker) liveTrainLeaderGroup.removeLayer(rec.leaderMarker);
+        if (liveTrainIconGroup && rec.arrowMarker) liveTrainIconGroup.removeLayer(rec.arrowMarker);
+        if (liveTrainLabelGroup && rec.labelMarker) liveTrainLabelGroup.removeLayer(rec.labelMarker);
+        delete liveTrainMarkers[key];
+    }
+
+    // 屏幕像素空间实时防碰撞布局引擎：
+    // 1) 按列车运行方向右手法则自然分流上下行会车信息牌；
+    // 2) 将所有在途列车三角图标设为硬禁区，配合三层独立窗格 (指引线 676 < 信息牌 684 < 列车图标 692)，确保车次信息永不遮挡列车图标、指引线永不插入矩形框内部；
+    // 3) 仅在自动展开中距离视野 (zoom < 10) 绘制精确裁剪至矩形外边框的红线，“只显示列车标号”模式及放大视野 (zoom >= 10) 自动隐藏红线。
+    function layoutVisibleTrainLabels() {
+        if (!map || !showLiveTrains) return;
+        const keys = Object.keys(liveTrainMarkers);
+        if (keys.length === 0) return;
+
+        const mapSize = map.getSize();
+        const vw = mapSize.x;
+        const vh = mapSize.y;
+        const zoom = map.getZoom();
+        const isCompactBase = (liveTrainDisplayMode === 'mini') || (zoom <= 7);
+
+        // 第一阶段：统一更新展开/紧凑类名与层级偏移，避免读写交错触发多次回流
+        const items = [];
+        keys.forEach(key => {
+            const rec = liveTrainMarkers[key];
+            const pt = map.latLngToContainerPoint(rec.latLng);
+            const tx = pt.x;
+            const ty = pt.y;
+            const inView = (tx >= -260 && tx <= vw + 260 && ty >= -190 && ty <= vh + 190);
+            const isHovered = (hoveredTrainNo === key);
+            const isPopupOpen = rec.arrowMarker.isPopupOpen();
+            const isPinnedInAuto = (liveTrainDisplayMode === 'auto') &&
+                                   ((focusedTrainNo === key) || (followTrainNo === key) || isPopupOpen);
+            const showFull = !isCompactBase || isHovered || isPinnedInAuto;
+            const isHighlighted = isHovered || (focusedTrainNo === key) || (followTrainNo === key) || isPopupOpen;
+            const zOff = isHovered ? 3400 : (isHighlighted ? 2800 : 2000);
+
+            rec.arrowMarker.setZIndexOffset(zOff);
+            rec.labelMarker.setZIndexOffset(zOff);
+            if (rec.leaderMarker) rec.leaderMarker.setZIndexOffset(zOff);
+
+            const iconEl = rec.arrowMarker.getElement();
+            const labelEl = rec.labelMarker.getElement();
+            const leaderEl = rec.leaderMarker ? rec.leaderMarker.getElement() : null;
+            const iconBoxEl = iconEl ? iconEl.querySelector('.live-train-icon-box') : null;
+            const labelRootEl = labelEl ? labelEl.querySelector('.live-train-label-root') : null;
+
+            if (iconBoxEl) {
+                iconBoxEl.classList.toggle('is-highlighted', isHighlighted);
+            }
+            if (labelRootEl) {
+                labelRootEl.classList.toggle('mode-full', showFull);
+                labelRootEl.classList.toggle('mode-mini', !showFull);
+                labelRootEl.classList.toggle('is-highlighted', isHighlighted);
+            }
+
+            items.push({
+                key,
+                rec,
+                tx,
+                ty,
+                inView,
+                showFull,
+                isHovered,
+                isHighlighted,
+                labelRootEl,
+                calloutEl: labelRootEl ? labelRootEl.querySelector('.live-train-callout') : null,
+                miniEl: labelRootEl ? labelRootEl.querySelector('.live-train-mini-tag') : null,
+                leaderSvgEl: leaderEl ? leaderEl.querySelector('.live-train-leader-svg') : null,
+                haloLineEl: leaderEl ? leaderEl.querySelector('.leader-halo') : null,
+                coreLineEl: leaderEl ? leaderEl.querySelector('.leader-core') : null
+            });
+        });
+
+        // 第二阶段：批量读取视野内信息牌真实像素宽高
+        const visibleItems = [];
+        items.forEach(item => {
+            if (!item.inView || !item.labelRootEl) {
+                item.dx = 0;
+                item.dy = item.showFull ? -48 : -22;
+                item.ringIdx = 0;
+                return;
+            }
+            const activeEl = item.showFull ? item.calloutEl : item.miniEl;
+            item.w = (activeEl && activeEl.offsetWidth) || (item.showFull ? 196 : 34);
+            item.h = (activeEl && activeEl.offsetHeight) || (item.showFull ? 58 : 16);
+            visibleItems.push(item);
+        });
+
+        // 第三阶段：构建列车三角图标硬禁区（含旋转外接框余量）、可见站名软避让区、固定面板与打开弹窗避让区
+        const trainIconBoxes = visibleItems.map(it => ({
+            key: it.key,
+            x1: it.tx - 20,
+            y1: it.ty - 20,
+            x2: it.tx + 20,
+            y2: it.ty + 20
+        }));
+
+        const stationBoxes = [];
+        const paddedBounds = map.getBounds().pad(0.12);
+        Object.keys(stationMarkerMap || {}).forEach(stName => {
+            const m = stationMarkerMap[stName];
+            if (!m) return;
+            const tip = m.getTooltip && m.getTooltip();
+            if (!tip || !tip.options || !tip.options.permanent) return;
+            const ll = m.getLatLng();
+            if (!paddedBounds.contains(ll)) return;
+            const spt = map.latLngToContainerPoint(ll);
+            const sw = stName.length * 12 + 16;
+            stationBoxes.push({
+                x1: spt.x - sw * 0.5,
+                y1: spt.y - 31,
+                x2: spt.x + sw * 0.5,
+                y2: spt.y - 7
+            });
+        });
+
+        const uiBoxes = [
+            { x1: vw - 285, y1: 12, x2: vw - 10, y2: 455 },
+            { x1: vw - 165, y1: vh - 82, x2: vw - 10, y2: vh - 10 }
+        ];
+
+        let popupBox = null;
+        if (map._popup && map._popup.isOpen && map._popup.isOpen()) {
+            const pLatLng = map._popup.getLatLng();
+            if (pLatLng) {
+                const pPt = map.latLngToContainerPoint(pLatLng);
+                popupBox = {
+                    x1: pPt.x - 162,
+                    y1: pPt.y - 330,
+                    x2: pPt.x + 162,
+                    y2: pPt.y - 16
+                };
+            }
+        }
+
+        // 第四阶段：按交互优先级 + 稳定车次键值排序后逐一求取最低代价无重叠槽位
+        visibleItems.sort((a, b) => {
+            if (a.isHovered !== b.isHovered) return a.isHovered ? -1 : 1;
+            if (a.isHighlighted !== b.isHighlighted) return a.isHighlighted ? -1 : 1;
+            if (a.showFull !== b.showFull) return a.showFull ? -1 : 1;
+            return a.key.localeCompare(b.key);
+        });
+
+        const placedLabelBoxes = [];
+        const placedLeaders = [];
+
+        visibleItems.forEach(item => {
+            const { tx, ty, w, h, showFull, rec } = item;
+            const hw = w * 0.5;
+            const hh = h * 0.5;
+            const iconClear = showFull ? (zoom >= 10 ? 18 : 22) : 17;
+            const rings = showFull ? (zoom >= 10 ? [0, 22, 48, 78] : [0, 30, 64, 102]) : [0, 14, 30, 48];
+
+            // 行车方向右手法则法向量：上行北向偏东侧、下行南向偏西侧，会车天然左右分流
+            const rad = (rec.bearing || 0) * Math.PI / 180.0;
+            const rightNx = Math.cos(rad);
+            const rightNy = Math.sin(rad);
+
+            let bestDx = 0;
+            let bestDy = -(hh + iconClear);
+            let bestCost = Infinity;
+            let bestSlotKey = '';
+            let bestRingIdx = 0;
+
+            for (let rIdx = 0; rIdx < rings.length; rIdx++) {
+                const pad = iconClear + rings[rIdx];
+                const sideY = Math.round(hh * 0.85 + 6);
+                const diagX = Math.round(hw * 0.62 + pad * 0.45);
+                const candidates = [
+                    ['E',   +(hw + pad), 0],
+                    ['ENE', +(hw + pad), -sideY],
+                    ['ESE', +(hw + pad), +sideY],
+                    ['NE',  +diagX,      -(hh + pad)],
+                    ['SE',  +diagX,      +(hh + pad)],
+                    ['W',   -(hw + pad), 0],
+                    ['WSW', -(hw + pad), +sideY],
+                    ['WNW', -(hw + pad), -sideY],
+                    ['SW',  -diagX,      +(hh + pad)],
+                    ['NW',  -diagX,      -(hh + pad)],
+                    ['N',   0,           -(hh + pad)],
+                    ['S',   0,           +(hh + pad)]
+                ];
+
+                for (let cIdx = 0; cIdx < candidates.length; cIdx++) {
+                    const [dirCode, dx, dy] = candidates[cIdx];
+                    const slotKey = `${dirCode}-${rIdx}`;
+                    const margin = showFull ? 3 : 2;
+                    const box = {
+                        x1: tx + dx - hw - margin,
+                        y1: ty + dy - hh - margin,
+                        x2: tx + dx + hw + margin,
+                        y2: ty + dy + hh + margin
+                    };
+
+                    let cost = rIdx * (showFull ? 115 : 65) + Math.hypot(dx, dy) * 0.25;
+
+                    // 1. 严禁压盖任何在途列车三角图标
+                    for (let i = 0; i < trainIconBoxes.length; i++) {
+                        const area = rectOverlapArea(box, trainIconBoxes[i]);
+                        if (area > 0) {
+                            cost += 50000 + area * 80;
+                        }
+                    }
+
+                    // 2. 严禁与已放置的其他车次信息牌相叠
+                    for (let i = 0; i < placedLabelBoxes.length; i++) {
+                        const area = rectOverlapArea(box, placedLabelBoxes[i]);
+                        if (area > 0) {
+                            cost += 35000 + area * 50;
+                        }
+                    }
+
+                    // 3. 避让已打开的时刻表弹窗
+                    if (popupBox) {
+                        const area = rectOverlapArea(box, popupBox);
+                        if (area > 0) {
+                            cost += 40000 + area * 60;
+                        }
+                    }
+
+                    // 4. 避免指引线与相邻车次指引线交叉
+                    const cx = tx + dx;
+                    const cy = ty + dy;
+                    for (let i = 0; i < placedLeaders.length; i++) {
+                        const ld = placedLeaders[i];
+                        if (segmentsProperlyIntersect(tx, ty, cx, cy, ld.x1, ld.y1, ld.x2, ld.y2)) {
+                            cost += 6500;
+                        }
+                    }
+
+                    // 5. 避让可见车站站名框
+                    for (let i = 0; i < stationBoxes.length; i++) {
+                        const area = rectOverlapArea(box, stationBoxes[i]);
+                        if (area > 0) {
+                            cost += (showFull ? 1800 : 650) + area * 5;
+                        }
+                    }
+
+                    // 6. 避让地图视口边缘与右侧悬浮控件
+                    if (box.x1 < 8 || box.y1 < 8 || box.x2 > vw - 8 || box.y2 > vh - 8) {
+                        cost += 2600;
+                    }
+                    for (let i = 0; i < uiBoxes.length; i++) {
+                        if (rectOverlapArea(box, uiBoxes[i]) > 0) {
+                            cost += 3000;
+                        }
+                    }
+
+                    // 7. 行车方向右手法则偏好 + 时间迟滞防抖
+                    const len = Math.max(1, Math.hypot(dx, dy));
+                    const dotRight = (dx / len) * rightNx + (dy / len) * rightNy;
+                    cost -= dotRight * 32;
+
+                    if (rec.lastSlotKey === slotKey) {
+                        cost -= 42;
+                    }
+
+                    if (cost < bestCost) {
+                        bestCost = cost;
+                        bestDx = dx;
+                        bestDy = dy;
+                        bestSlotKey = slotKey;
+                        bestRingIdx = rIdx;
+                    }
+                }
+            }
+
+            item.dx = bestDx;
+            item.dy = bestDy;
+            item.ringIdx = bestRingIdx;
+            rec.lastSlotKey = bestSlotKey;
+
+            const padM = showFull ? 3 : 2;
+            placedLabelBoxes.push({
+                x1: tx + bestDx - hw - padM,
+                y1: ty + bestDy - hh - padM,
+                x2: tx + bestDx + hw + padM,
+                y2: ty + bestDy + hh + padM
+            });
+            placedLeaders.push({
+                x1: tx,
+                y1: ty,
+                x2: tx + bestDx,
+                y2: ty + bestDy
+            });
+        });
+
+        // 第五阶段：批量写入 CSS 位移与精确裁剪至矩形外边框的描边指引线坐标
+        // 规则：1) “只显示列车标号”模式及紧凑微标 (!showFull) 不画红线；2) 放大视野 (zoom >= 10) 不画红线；
+        //       3) 仅在中距离全量展开时绘制，且末端 (bx, by) 严格停留在矩形外边缘，绝不插入矩形内部。
+        items.forEach(item => {
+            const activeEl = item.showFull ? item.calloutEl : item.miniEl;
+            const dx = Math.round(item.dx || 0);
+            const dy = Math.round(item.dy || 0);
+            if (activeEl) {
+                const nextTf = `translate(-50%, -50%) translate(${dx}px, ${dy}px)`;
+                if (activeEl.style.transform !== nextTf) {
+                    activeEl.style.transform = nextTf;
+                }
+            }
+            if (item.leaderSvgEl && item.haloLineEl && item.coreLineEl) {
+                const wantLeader = item.inView && item.showFull && liveTrainDisplayMode !== 'mini' && zoom < 10;
+                if (wantLeader) {
+                    const dist = Math.max(1, Math.hypot(dx, dy));
+                    const hw = (item.w || 190) * 0.5;
+                    const hh = (item.h || 58) * 0.5;
+                    const absDx = Math.abs(dx);
+                    const absDy = Math.abs(dy);
+                    const scaleX = absDx > 1e-4 ? hw / absDx : Infinity;
+                    const scaleY = absDy > 1e-4 ? hh / absDy : Infinity;
+                    const edgeT = Math.min(1.0, scaleX, scaleY);
+                    const bx = dx * (1.0 - edgeT);
+                    const by = dy * (1.0 - edgeT);
+                    const borderDist = Math.hypot(bx, by);
+
+                    if (borderDist > 14.0) {
+                        const x1 = ((dx / dist) * 12.5).toFixed(1);
+                        const y1 = ((dy / dist) * 12.5).toFixed(1);
+                        const x2 = bx.toFixed(1);
+                        const y2 = by.toFixed(1);
+                        item.leaderSvgEl.style.display = 'block';
+                        item.haloLineEl.setAttribute('x1', x1);
+                        item.haloLineEl.setAttribute('y1', y1);
+                        item.haloLineEl.setAttribute('x2', x2);
+                        item.haloLineEl.setAttribute('y2', y2);
+                        item.coreLineEl.setAttribute('x1', x1);
+                        item.coreLineEl.setAttribute('y1', y1);
+                        item.coreLineEl.setAttribute('x2', x2);
+                        item.coreLineEl.setAttribute('y2', y2);
+                    } else {
+                        item.leaderSvgEl.style.display = 'none';
+                    }
+                } else {
+                    item.leaderSvgEl.style.display = 'none';
+                }
+            }
+        });
+    }
+
+    function syncFollowButtonUI() {
+        const btn = document.getElementById('btnFollowTrain');
+        if (!btn) return;
+        if (followTrainNo) {
+            const tr = compiledTrains.find(t => t.trainNo === followTrainNo);
+            const label = tr ? tr.code : '当前车次';
+            btn.textContent = `跟随 ${label}: 开`;
+            btn.className = 'text-[10.5px] px-2 py-0.5 rounded bg-[#dc2626] text-white border border-red-500 transition font-semibold';
+        } else {
+            btn.textContent = '视角跟随: 关';
+            btn.className = 'text-[10.5px] px-2 py-0.5 rounded bg-slate-700/80 hover:bg-slate-600 text-slate-200 border border-slate-600 transition';
+        }
+    }
+
+    function setLiveTrainDisplayMode(mode) {
+        if (mode !== 'off' && mode !== 'mini' && mode !== 'auto') mode = 'auto';
+        liveTrainDisplayMode = mode;
+        showLiveTrains = (mode !== 'off');
+
+        const chkOff = document.getElementById('chkTrainModeOff');
+        const chkMini = document.getElementById('chkTrainModeMini');
+        const chkAuto = document.getElementById('chkTrainModeAuto');
+        if (chkOff) chkOff.checked = (mode === 'off');
+        if (chkMini) chkMini.checked = (mode === 'mini');
+        if (chkAuto) chkAuto.checked = (mode === 'auto');
+
+        updateLiveTrainsOnMap();
+    }
+
+    function handleTrainClickInteraction(train) {
+        const key = train.trainNo;
+        focusedTrainNo = key;
+        const curBj = epochToBeijingParts(getCurrentSimEpochMs());
+        const curSt = evaluateTrainStateAtSec(train, curBj.secOfDay);
+        if (!curSt.active) return;
+        const targetZ = Math.max(map.getZoom(), 9);
+        map.flyTo([curSt.lat, curSt.lng], Math.min(BASE_MAX_ZOOM[currentBaseMap] || 13, targetZ), {
+            duration: 0.9,
+            easeLinearity: 0.25
+        });
+        setTimeout(() => {
+            const rec = liveTrainMarkers[key];
+            if (rec && rec.arrowMarker) rec.arrowMarker.openPopup();
+        }, 920);
+    }
+
     function updateLiveTrainsOnMap() {
-        if (!map || !liveTrainLayerGroup) return;
+        if (!map || !liveTrainLeaderGroup || !liveTrainIconGroup || !liveTrainLabelGroup) return;
 
         const nowMs = getCurrentSimEpochMs();
         const bj = epochToBeijingParts(nowMs);
@@ -4814,50 +5497,70 @@
         syncSidebarTrainCardsLive(bj);
 
         if (!showLiveTrains) {
-            Object.keys(liveTrainMarkers).forEach(code => {
-                liveTrainLayerGroup.removeLayer(liveTrainMarkers[code].marker);
-                delete liveTrainMarkers[code];
-            });
-            if (badgeEl) badgeEl.textContent = '已隐藏';
-            if (quickEl) quickEl.textContent = '实时列车图层已关闭，勾选上方选项即可恢复显示。';
+            Object.keys(liveTrainMarkers).forEach(key => removeTrainMarkerRecord(key));
+            if (badgeEl) badgeEl.textContent = '已关闭';
+            if (quickEl) quickEl.textContent = '实时车次显示已关闭，勾选上方任一显示模式即可恢复。';
             return;
         }
 
         let activeCount = 0;
-        let primarySummaryHtml = '';
+        let runningCount = 0;
+        let dwellCount = 0;
+        let waitingCount = 0;
+        let arrivedCount = 0;
 
         compiledTrains.forEach(train => {
+            const key = train.trainNo;
             const state = evaluateTrainStateAtSec(train, bj.secOfDay);
             if (!state.active) {
-                if (liveTrainMarkers[train.code]) {
-                    liveTrainLayerGroup.removeLayer(liveTrainMarkers[train.code].marker);
-                    delete liveTrainMarkers[train.code];
+                if (liveTrainMarkers[key]) {
+                    removeTrainMarkerRecord(key);
                 }
-                if (train.code === 'G1') {
-                    primarySummaryHtml = `<div class="font-semibold text-slate-700">G1 当前不在运行时刻 (${bj.timeStr})</div><div class="text-slate-500 mt-0.5">运行时刻：${train.depTime}–${train.arrTime}（${formatSecHM(train.visibleStartSec)}–${formatSecHM(train.visibleEndSec)} 显示图标）。</div>`;
+                if (followTrainNo === key) {
+                    followTrainNo = null;
+                    syncFollowButtonUI();
+                }
+                if (hoveredTrainNo === key) {
+                    hoveredTrainNo = null;
                 }
                 return;
             }
 
             activeCount++;
+            if (state.statusKey === 'running') runningCount++;
+            else if (state.statusKey === 'dwell') dwellCount++;
+            else if (state.statusKey === 'waiting') waitingCount++;
+            else if (state.statusKey === 'arrived') arrivedCount++;
+
             const badgeColorCls = getStatusBadgeClasses(state.statusKey, 'light');
+            const displayMiniCode = state.activeCode || train.code;
+            const latLng = [state.lat, state.lng];
 
-            if (train.code === 'G1') {
-                primarySummaryHtml = `<div class="flex items-center justify-between"><span class="font-bold text-slate-800">G1 · ${state.statusLabel}</span><span class="font-mono text-[10px] text-slate-500">${state.traveledKm.toFixed(0)} km</span></div><div class="text-slate-500 mt-0.5 truncate">${state.sectionText}</div>`;
-            }
-
-            let rec = liveTrainMarkers[train.code];
+            let rec = liveTrainMarkers[key];
             if (!rec) {
-                const html = `
-                    <div class="live-train-wrapper" data-train="${train.code}">
-                        <div class="live-train-callout">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-[12px] font-extrabold text-slate-900">${train.code}</span>
-                                <span class="train-status-chip text-[10px] font-bold px-1.5 py-0.5 rounded border ${badgeColorCls}">${state.statusLabel}</span>
-                            </div>
-                            <div class="text-[10.5px] font-medium text-slate-700 leading-snug mt-0.5">${train.origin} ${train.depTime} - ${train.destination} ${train.arrTime}</div>
-                            <div class="train-sec-line text-[9.5px] text-slate-500 leading-tight mt-0.5">${state.sectionText}</div>
-                        </div>
+                const leaderHtml = `
+                    <div class="live-train-label-root">
+                        <svg class="live-train-leader-svg" viewBox="-280 -190 560 380" style="display: none;">
+                            <line class="leader-halo" x1="0" y1="0" x2="0" y2="-30" stroke="rgba(255,255,255,0.92)" stroke-width="3.2" stroke-linecap="round" />
+                            <line class="leader-core" x1="0" y1="0" x2="0" y2="-30" stroke="#dc2626" stroke-width="1.5" stroke-linecap="round" />
+                        </svg>
+                    </div>
+                `;
+                const leaderIcon = L.divIcon({
+                    className: '',
+                    html: leaderHtml,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 0]
+                });
+                const leaderMarker = L.marker(latLng, {
+                    icon: leaderIcon,
+                    pane: 'liveTrainLeaderPane',
+                    interactive: false,
+                    zIndexOffset: 2000
+                });
+
+                const arrowHtml = `
+                    <div class="live-train-icon-box" data-train="${train.code}">
                         <svg class="live-train-arrow-svg" viewBox="0 0 28 28" style="transform: rotate(${state.bearing.toFixed(1)}deg);">
                             <polygon points="14,2 25,25 14,19.2 3,25" fill="#ffffff" stroke="#ffffff" stroke-width="3.6" stroke-linejoin="round" />
                             <polygon points="14,2.5 24.5,24.5 14,19 3.5,24.5" fill="#ffffff" stroke="#dc2626" stroke-width="2.5" stroke-linejoin="round" />
@@ -4865,76 +5568,150 @@
                         </svg>
                     </div>
                 `;
-                const icon = L.divIcon({
+                const arrowIcon = L.divIcon({
                     className: '',
-                    html,
+                    html: arrowHtml,
                     iconSize: [30, 30],
                     iconAnchor: [15, 15],
-                    popupAnchor: [0, -90]
+                    popupAnchor: [0, -16]
                 });
-                const marker = L.marker([state.lat, state.lng], {
-                    icon,
-                    pane: 'liveTrainPane',
+                const arrowMarker = L.marker(latLng, {
+                    icon: arrowIcon,
+                    pane: 'liveTrainIconPane',
+                    zIndexOffset: 2000
+                });
+
+                const labelHtml = `
+                    <div class="live-train-label-root mode-mini" data-train-label="${train.code}">
+                        <div class="live-train-mini-tag" style="transform: translate(-50%, -50%) translate(0px, -22px);">${displayMiniCode}</div>
+                        <div class="live-train-callout" style="transform: translate(-50%, -50%) translate(0px, -48px);">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="train-code-label text-[12px] font-extrabold text-slate-900">${train.code}</span>
+                                <span class="train-status-chip text-[10px] font-bold px-1.5 py-0.5 rounded border ${badgeColorCls}">${state.statusLabel}</span>
+                            </div>
+                            <div class="text-[10.5px] font-medium text-slate-700 leading-snug mt-0.5">${train.origin} ${train.depTime} - ${train.destination} ${train.arrTime}</div>
+                            <div class="train-sec-line text-[9.5px] text-slate-500 leading-tight mt-0.5">${state.sectionText}</div>
+                        </div>
+                    </div>
+                `;
+                const labelIcon = L.divIcon({
+                    className: '',
+                    html: labelHtml,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 0]
+                });
+                const labelMarker = L.marker(latLng, {
+                    icon: labelIcon,
+                    pane: 'liveTrainLabelPane',
+                    interactive: false,
                     zIndexOffset: 2000
                 });
 
                 const popupEl = createTrainPopupElement(train);
                 syncTrainPopupDOM(popupEl, train, state, bj.timeStr);
 
-                marker.bindPopup(popupEl, { maxWidth: 310, autoPan: false });
-                marker.on('popupopen', () => {
+                arrowMarker.bindPopup(popupEl, { maxWidth: 315, autoPan: false });
+                arrowMarker.on('popupopen', () => {
+                    focusedTrainNo = key;
                     const curBj = epochToBeijingParts(getCurrentSimEpochMs());
                     const curSt = evaluateTrainStateAtSec(train, curBj.secOfDay);
                     syncTrainPopupDOM(popupEl, train, curSt, curBj.timeStr);
+                    layoutVisibleTrainLabels();
                 });
-                marker.on('click', (ev) => {
-                    L.DomEvent.stopPropagation(ev);
-                    const curBj = epochToBeijingParts(getCurrentSimEpochMs());
-                    const curSt = evaluateTrainStateAtSec(train, curBj.secOfDay);
-                    if (curSt.active) {
-                        const targetZ = Math.max(map.getZoom(), 9);
-                        map.flyTo([curSt.lat, curSt.lng], Math.min(BASE_MAX_ZOOM[currentBaseMap] || 13, targetZ), {
-                            duration: 0.9,
-                            easeLinearity: 0.25
-                        });
-                        setTimeout(() => marker.openPopup(), 920);
+                arrowMarker.on('popupclose', () => {
+                    if (focusedTrainNo === key && followTrainNo !== key) {
+                        focusedTrainNo = null;
                     }
+                    layoutVisibleTrainLabels();
+                });
+                arrowMarker.on('mouseover', () => setHoverTrain(key));
+                arrowMarker.on('mouseout', () => scheduleClearHoverTrain(key));
+                arrowMarker.on('click', (ev) => {
+                    L.DomEvent.stopPropagation(ev);
+                    handleTrainClickInteraction(train);
                 });
 
-                liveTrainLayerGroup.addLayer(marker);
-                liveTrainMarkers[train.code] = { marker, popupEl };
+                liveTrainLeaderGroup.addLayer(leaderMarker);
+                liveTrainIconGroup.addLayer(arrowMarker);
+                liveTrainLabelGroup.addLayer(labelMarker);
+
+                // 绑定信息牌与微标的点击及悬停事件（仅作用于可见文字框，空白区完全透传地图拖拽）
+                const lblDom = labelMarker.getElement();
+                if (lblDom) {
+                    ['.live-train-callout', '.live-train-mini-tag'].forEach(sel => {
+                        const el = lblDom.querySelector(sel);
+                        if (!el) return;
+                        L.DomEvent.disableClickPropagation(el);
+                        el.addEventListener('mouseenter', () => setHoverTrain(key));
+                        el.addEventListener('mouseleave', () => scheduleClearHoverTrain(key));
+                        el.addEventListener('click', (ev) => {
+                            ev.stopPropagation();
+                            handleTrainClickInteraction(train);
+                        });
+                    });
+                }
+
+                liveTrainMarkers[key] = {
+                    leaderMarker,
+                    arrowMarker,
+                    labelMarker,
+                    popupEl,
+                    latLng,
+                    bearing: state.bearing,
+                    lastSlotKey: ''
+                };
             } else {
-                rec.marker.setLatLng([state.lat, state.lng]);
-                const rootEl = rec.marker.getElement();
-                if (rootEl) {
-                    const svgEl = rootEl.querySelector('.live-train-arrow-svg');
+                rec.latLng = latLng;
+                rec.bearing = state.bearing;
+                rec.leaderMarker.setLatLng(latLng);
+                rec.arrowMarker.setLatLng(latLng);
+                rec.labelMarker.setLatLng(latLng);
+
+                const iconDom = rec.arrowMarker.getElement();
+                if (iconDom) {
+                    const svgEl = iconDom.querySelector('.live-train-arrow-svg');
                     if (svgEl) svgEl.style.transform = `rotate(${state.bearing.toFixed(1)}deg)`;
-                    const chipEl = rootEl.querySelector('.train-status-chip');
+                }
+
+                const lblDom = rec.labelMarker.getElement();
+                if (lblDom) {
+                    const miniEl = lblDom.querySelector('.live-train-mini-tag');
+                    if (miniEl && miniEl.textContent !== displayMiniCode) {
+                        miniEl.textContent = displayMiniCode;
+                    }
+                    const chipEl = lblDom.querySelector('.train-status-chip');
                     if (chipEl) {
                         const nextChipCls = `train-status-chip text-[10px] font-bold px-1.5 py-0.5 rounded border ${badgeColorCls}`;
                         if (chipEl.className !== nextChipCls) chipEl.className = nextChipCls;
                         if (chipEl.textContent !== state.statusLabel) chipEl.textContent = state.statusLabel;
                     }
-                    const secEl = rootEl.querySelector('.train-sec-line');
+                    const secEl = lblDom.querySelector('.train-sec-line');
                     if (secEl && secEl.textContent !== state.sectionText) {
                         secEl.textContent = state.sectionText;
                     }
                 }
-                if (rec.marker.isPopupOpen()) {
+
+                if (rec.arrowMarker.isPopupOpen()) {
                     syncTrainPopupDOM(rec.popupEl, train, state, bj.timeStr);
                 }
             }
 
-            if (followTrainCode === train.code && !isFlyingToStation) {
-                map.panTo([state.lat, state.lng], { animate: true, duration: 0.85 });
+            if (followTrainNo === key && !isFlyingToStation) {
+                map.panTo(latLng, { animate: true, duration: 0.85 });
             }
         });
+
+        layoutVisibleTrainLabels();
 
         if (badgeEl) {
             badgeEl.textContent = activeCount > 0 ? `显示 ${activeCount} 列` : '0 列显示';
         }
-        if (quickEl && primarySummaryHtml) {
-            quickEl.innerHTML = primarySummaryHtml;
+        if (quickEl) {
+            if (activeCount > 0) {
+                quickEl.innerHTML = `<div class="flex items-center justify-between"><span class="font-bold text-slate-800">在网 ${activeCount} 列 · 运行 ${runningCount} 列</span><span class="font-mono text-[10px] text-slate-500">${bj.timeStr}</span></div><div class="text-slate-500 mt-0.5 truncate">待发 ${waitingCount} · 停靠 ${dwellCount} · 终到保留 ${arrivedCount}</div>`;
+            } else {
+                quickEl.innerHTML = `<div class="font-semibold text-slate-700">当前无在途列车 (${bj.timeStr})</div><div class="text-slate-500 mt-0.5">当前时刻暂无在途车次，可点击下方调节时间切换。</div>`;
+            }
         }
     }
 
@@ -5025,14 +5802,11 @@
         setManualBeijingEpoch(beijingPartsToEpochMs(bj.year, bj.month, bj.day, h, m, sec));
     }
 
-    function jumpToTimeOfDay(hmsStr, flyToG1 = false) {
-        if (currentYear < 2011) setYear(2026);
+    function jumpToTimeOfDay(hmsStr) {
+        if (currentYear < 2013) setYear(2026);
         const [h, m, s] = hmsStr.split(':').map(Number);
         const bj = epochToBeijingParts(getCurrentSimEpochMs());
         setManualBeijingEpoch(beijingPartsToEpochMs(bj.year, bj.month, bj.day, h || 0, m || 0, s || 0));
-        if (flyToG1) {
-            focusLiveTrain('G1');
-        }
     }
 
     function resetToBeijingRealTime() {
@@ -5067,90 +5841,125 @@
         panel.classList.toggle('hidden', !shouldOpen);
     }
 
-    function toggleLiveTrainLayer(checked) {
-        showLiveTrains = checked;
-        updateLiveTrainsOnMap();
+    function findTrainByAnyCode(codeOrNo) {
+        return compiledTrains.find(t =>
+            t.trainNo === codeOrNo ||
+            t.code === codeOrNo ||
+            (Array.isArray(t.codes) && t.codes.includes(codeOrNo))
+        );
     }
 
-    function toggleFollowTrain(code) {
-        followTrainCode = followTrainCode === code ? null : code;
-        const btn = document.getElementById('btnFollowG1');
-        if (btn) {
-            if (followTrainCode === code) {
-                btn.textContent = '视角跟随: 开';
-                btn.className = 'text-[10.5px] px-2 py-0.5 rounded bg-[#dc2626] text-white border border-red-500 transition font-semibold';
-                focusLiveTrain(code);
-            } else {
-                btn.textContent = '视角跟随: 关';
-                btn.className = 'text-[10.5px] px-2 py-0.5 rounded bg-slate-700/80 hover:bg-slate-600 text-slate-200 border border-slate-600 transition';
-            }
-        }
-    }
-
-    function focusLiveTrain(code) {
-        const train = compiledTrains.find(t => t.code === code);
+    function focusLiveTrainByObj(train) {
         if (!train || !map) return;
         if (!showLiveTrains) {
-            showLiveTrains = true;
-            const chk = document.getElementById('chkLiveTrains');
-            if (chk) chk.checked = true;
-            updateLiveTrainsOnMap();
+            setLiveTrainDisplayMode('auto');
         }
         const state = evaluateTrainStateAtSec(train, epochToBeijingParts(getCurrentSimEpochMs()).secOfDay);
         if (state.active) {
             hideMapNotice();
+            focusedTrainNo = train.trainNo;
+            updateLiveTrainsOnMap();
             const targetZ = Math.max(map.getZoom(), 9);
             map.flyTo([state.lat, state.lng], Math.min(BASE_MAX_ZOOM[currentBaseMap] || 13, targetZ), {
                 duration: 1.0,
                 easeLinearity: 0.25
             });
             setTimeout(() => {
-                const rec = liveTrainMarkers[code];
-                if (rec && rec.marker) rec.marker.openPopup();
+                const rec = liveTrainMarkers[train.trainNo];
+                if (rec && rec.arrowMarker) rec.arrowMarker.openPopup();
             }, 1050);
         }
     }
 
+    function toggleFollowFocusedTrain() {
+        if (followTrainNo) {
+            followTrainNo = null;
+            syncFollowButtonUI();
+            updateLiveTrainsOnMap();
+            return;
+        }
+
+        const curSec = epochToBeijingParts(getCurrentSimEpochMs()).secOfDay;
+        let target = null;
+        if (focusedTrainNo) {
+            const cand = compiledTrains.find(t => t.trainNo === focusedTrainNo);
+            if (cand && evaluateTrainStateAtSec(cand, curSec).active) {
+                target = cand;
+            }
+        }
+        if (!target) {
+            const g1 = findTrainByAnyCode('G1');
+            if (g1 && evaluateTrainStateAtSec(g1, curSec).active) {
+                target = g1;
+            }
+        }
+        if (!target) {
+            target = compiledTrains.find(t => {
+                const st = evaluateTrainStateAtSec(t, curSec);
+                return st.active && st.statusKey === 'running';
+            }) || compiledTrains.find(t => evaluateTrainStateAtSec(t, curSec).active);
+        }
+
+        if (!target) {
+            showMapNotice('当前时刻暂无在途列车可供跟随，请先调节至日间运行时段。');
+            return;
+        }
+
+        followTrainNo = target.trainNo;
+        focusedTrainNo = target.trainNo;
+        syncFollowButtonUI();
+        focusLiveTrainByObj(target);
+    }
+
     // 左侧“车次信息”列表点击处理：若在展示时段内则平滑飞跃定位至当前列车坐标；否则提示不在运行时刻
-    function locateTrainFromSidebar(code) {
-        const train = compiledTrains.find(t => t.code === code);
+    function locateTrainFromSidebar(singleCode) {
+        const train = findTrainByAnyCode(singleCode);
         if (!train || !map) return;
 
         if (currentYear < train.minYear) {
-            showMapNotice(`${train.code} 次所经 ${train.lineName} 于 ${train.minYear} 年开通，当前历史年份 (${currentYear}) 尚未通车。`);
+            showMapNotice(`${singleCode} 次所经线路于 ${train.minYear} 年贯通，当前历史年份 (${currentYear}) 尚未全部通车。`);
             return;
         }
 
         const bj = epochToBeijingParts(getCurrentSimEpochMs());
         const state = evaluateTrainStateAtSec(train, bj.secOfDay);
         if (!state.active) {
-            showMapNotice(`${train.code} 次当前不在运行时刻（当前北京时间 ${bj.timeStr}；运行时刻 ${train.depTime}–${train.arrTime}，发车前10分钟 ${formatSecHM(train.visibleStartSec)} 至终到后10分钟 ${formatSecHM(train.visibleEndSec)} 显示在地图上）。`);
+            showMapNotice(`${singleCode} 次当前不在运行时刻（当前北京时间 ${bj.timeStr}；运行时刻 ${train.depTime}–${train.arrTime}，发车前10分钟 ${formatSecHM(train.visibleStartSec)} 至终到后10分钟 ${formatSecHM(train.visibleEndSec)} 显示在地图上）。`);
             return;
         }
 
-        focusLiveTrain(code);
+        focusLiveTrainByObj(train);
     }
 
-    function jumpAndFocusG1Demo() {
-        if (currentYear < 2011) setYear(2026);
-        const train = compiledTrains.find(t => t.code === 'G1');
-        if (!train) return;
+    function openTrainTabOrDemo() {
+        if (currentYear < 2016) setYear(2026);
+        if (liveTrainDisplayMode === 'off') setLiveTrainDisplayMode('auto');
+        if (!isSidebarOpen) toggleLeftSidebar(true);
+        switchTab('train');
+
         const curSec = epochToBeijingParts(getCurrentSimEpochMs()).secOfDay;
-        const curState = evaluateTrainStateAtSec(train, curSec);
-        if (!curState.active) {
-            jumpToTimeOfDay('09:00:00', false);
+        const anyActive = compiledTrains.some(t => evaluateTrainStateAtSec(t, curSec).active);
+        if (!anyActive) {
+            jumpToTimeOfDay('10:30:00');
             toggleTimeControlPanel(true);
         }
-        focusLiveTrain('G1');
     }
 
     function initLiveTrainSystem() {
-        liveTrainLayerGroup = L.layerGroup().addTo(map);
+        liveTrainLeaderGroup = L.layerGroup().addTo(map);
+        liveTrainLabelGroup = L.layerGroup().addTo(map);
+        liveTrainIconGroup = L.layerGroup().addTo(map);
         if (compiledTrains.length === 0) {
             compileTrainDefinitions();
         }
-        updateBeijingClockUI();
-        updateLiveTrainsOnMap();
+        const urlParams = new URLSearchParams(window.location.search);
+        const presetTime = urlParams.get('time');
+        if (presetTime && /^\d{1,2}:\d{2}(:\d{2})?$/.test(presetTime)) {
+            jumpToTimeOfDay(presetTime.length <= 5 ? `${presetTime}:00` : presetTime);
+        } else {
+            updateBeijingClockUI();
+            updateLiveTrainsOnMap();
+        }
 
         if (liveClockTimer) clearInterval(liveClockTimer);
         // 每 1 秒精准刷新北京时间与全图列车空间位置及运行状态
