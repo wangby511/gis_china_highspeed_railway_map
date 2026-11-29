@@ -1,15 +1,42 @@
 # 中国高速铁路 GIS 综合地理与历史演进系统 (2009–2026)
+### China High-Speed Railway Interactive WebGIS: Historical Evolution (2009–2026) & Live Train Tracker
+
+[[中文说明](#核心特性)] · [[English Overview](#english-overview)] · [[在线体验 / Live Demo](https://wangby511.github.io/gis_china_highspeed_railway_map/gis_china_highspeed_railway_map.html)]
 
 基于 **Leaflet** 与 **OpenStreetMap (OSM)** 真实铁轨几何数据构建的中国高速铁路、客运专线、城际及高原/快速复兴号铁路历史演进与列车实时追踪交互式 WebGIS 系统（零后端依赖，双击即开）。
 
+- **在线预览 (GitHub Pages)**：https://wangby511.github.io/gis_china_highspeed_railway_map/gis_china_highspeed_railway_map.html
 - **主程序文件**：[`gis_china_highspeed_railway_map.html`](./gis_china_highspeed_railway_map.html)
 - **列车时刻表数据文件**：[`train_timetables.js`](./train_timetables.js)
 - **时间跨度**：2009 年（含 2008 年首通段）— 2026 年迄今（截至 2026 年 11 月 28 日）
 - **覆盖规模**：全网 **260 条线路**（含 **223 条高铁/客专/城际/复兴号干线** 与 **37 条核心枢纽跨线联络线/支线**）、**1,629 座全线校准客运车站**、实现中国大陆及香港特别行政区 **32 个省级行政区全覆盖**
 
-## 初始加载全国全览预览
+## 动态演示与全局预览 (Live Demo GIF & Overview)
+
+### 1. 全局总览 → 干线放大 → 车次与图标实时信息动态演示
+
+![中国高速铁路 GIS 综合地理系统：全局总览、放大追踪与实时车次信息动态演示](./demo.gif)
+
+### 2. 初始加载全国全览高清静帧
 
 ![中国高速铁路 GIS 综合地理与历史演进系统 (2009–2026) 初始加载全览](./preview.png)
+
+---
+
+<a id="english-overview"></a>
+
+## English Overview
+
+**China High-Speed Railway Interactive WebGIS (2009–2026)** is a zero-backend, browser-ready interactive geographic information system built with **Leaflet** and real **OpenStreetMap (OSM)** railway centerline geometry. It visualizes both the year-by-year expansion of China's high-speed rail network and real-time scheduled train movements across the country.
+
+### Key Content & Features
+- **Sub-Meter OSM Track Alignment & Full Station Coverage**: Embeds **59,786** real track centerline vertices (`1e-5°` polyline encoding, ~1.1 m spatial precision) across **260 railway lines** (**223** high-speed/intercity mainlines in deep red `#dc2626` and **37** cross-line hub liaisons/spurs in light red `#f87171`), connecting **1,629 verified passenger stations** across all **32** provincial-level regions of Mainland China and Hong Kong SAR.
+- **Real-Time `G1–G1000` Train Tracking (`train_timetables.js`)**: Decouples official 12306 timetable data into a standalone file covering all **783 valid `G1–G1000` train numbers** (**660 physical runs**, with unassigned numbers automatically skipped):
+  - **1-Second Kinematic Simulation**: Updates every train's position and heading each second along continuous multi-corridor track arcs using cosine S-curve acceleration and braking profiles, showing trains 10 minutes prior to departure (`待发车`), en route (`运行中`), dwelling with live departure countdowns (`停靠`), and 10 minutes after arrival (`已到达`).
+  - **Adaptive Anti-Collision Labels & 3 Display Modes**: Switch between *Hide Trains*, *Compact Train Badges* (station-style centered dark tags with downward pointer arrows directly above directional train icons), and *Auto-Expand Full Callouts* (compact badges at `zoom <= 7`, non-overlapping multi-ring callout cards at `zoom >= 8` with leader lines automatically omitted at `zoom >= 10` close-up views). Clicking any train opens a live-updating, scroll-preserving 12306 stopover progress popup.
+- **Live Beijing Time (`UTC+8`) & Custom Time Controller**: Displays a real-time Beijing clock in the bottom-right corner that expands into a date/time stepper and 24-hour progress slider. Jumping to any custom date or time keeps the second hand ticking continuously at `1s/s` to drive live train updates, with one-click restore to current Beijing time and optional camera follow.
+- **2009–2026 Historical Timeline & Multi-Dimensional Search**: Step through 18 historical snapshots (`2009`–`2026`), search and filter by **Province**, **Railway Line**, or **Live Train**, switch between **Esri Topographic** (`maxZoom = 13`) and **Satellite Imagery** (`maxZoom = 17`) basemaps with optional **OpenRailwayMap** track/speed overlays, and collapse both the left sidebar and top-right control panel for an unobstructed full-screen map view.
+- **Zero-Backend Quick Start**: Open [`gis_china_highspeed_railway_map.html`](./gis_china_highspeed_railway_map.html) directly in a modern browser alongside [`train_timetables.js`](./train_timetables.js), or serve locally via `python3 -m http.server 8000` (recommended when enabling OpenRailwayMap tiles).
 
 ---
 
@@ -23,9 +50,9 @@
    - **枢纽联络线与支线**：采用**浅红色连续实线（`#f87171`）**绘制（不使用虚线），完整贯通**京哈高铁北京站—北京朝阳站联络线**、**京沪高铁北京站联络线（北京—北京南）**、**广州站—广州东站跨线联络线**、**广湛高铁引入广州站咽喉联络线**、**南昌南枢纽横岗及何家联络线（沪昆/京港—南昌南—南昌东）**、**渝贵铁路贵阳东联络线（上水村线路所—贵阳东）**、**武汉枢纽汉口—武汉东—武黄城际联络线**、**沪渝蓉宜昌北—宜昌东联络线**、**杭衢—衢九衢州西联络线**、**胶济客专至济青高铁黄东联络线（济南东—大明湖—济南站）**、**雄安枢纽米雄联络线（津保—京雄/雄商津九联络线）**、**合福—宁安铜陵北联络线**、**西安站（郑西高铁临潼东联络线）**、**郑州站—郑州东站及京广/徐兰双向联络线**、**上海南站联络线**、**沪苏湖康山联络线（湖州东—杭州西）**、**广州白云站联络线**、**深圳站（赣深笋岗联络线）**、**天津西（京津/津沪联络线）**、**济南（京济/济沪联络线）**、**上饶十字枢纽联络线**等 37 条跨线互通匝道与支线。
 3. **初始化仅显示省会/特区车站与多级缩放自适应渲染**
    - 初始全国视野（`zoom <= 6`）自动精简为**仅展示各省会、直辖市及香港特别行政区代表车站（共 32 座全覆盖）**，全国版图清爽无遮挡；放大至 `7–8` 级自动浮现全线 **1,629 座沿线客运车站圆点**与枢纽站名；放大至 `9` 级及以上展示全部车站名称。
-4. **车站圆圈与深灰站名标签双触发平滑飞行定位 + 左侧面板一键缩回/展开**
+4. **车站圆圈与深灰站名标签双触发平滑飞行定位 + 左右双侧面板一键收起全屏看图**
    - 点击地图上任意车站的**红白圆点标记**、**深灰色背景站名悬浮框**或**左侧列表车站行**，均自动触发抛物线平滑飞行放大定位、脉冲光圈高亮及站点详情弹窗；弹窗内支持一键切换至 16 级高清卫星图俯瞰站场股道。
-   - 左侧导航信息栏配备**缩回/展开控制键**，支持一键收起信息栏全屏沉浸浏览地图，随时点击侧边拉手重新展开。
+   - 左侧导航信息栏与右上角控制面板均配备**一键收起/展开控制键**（左侧向左缩回、右上角控制栏底部一键向上收起），支持全屏无遮挡沉浸浏览地图，随时点击边缘拉手恢复展开。
    - 针对不同底图自动锁定原生有效最高缩放层级（综合地形水系 `maxZoom = 13`、遥感卫星图 `maxZoom = 17`），彻底杜绝放大至极限时出现 `Map data not yet available` 无数据灰块。
 5. **G1–G1000 全网有效车次实时追踪运行图 + 独立时刻表文件 + 实时北京时间与模拟调时控制器**
    - **12306 官方时刻表独立解耦与全生命周期防重叠展示**：列车时刻表与轨道切片路径独立存放于 [`train_timetables.js`](./train_timetables.js)，接入中国铁路 12306 实时运行图 **`G1–G1000` 全部 783 个有效图定车次号**（对应 **660 列实体运行交路**，含跨线上下行变更车次；其余 **217 个留空车次号**自动识别跳过），全面覆盖八纵八横高铁主通道、跨线枢纽联络线及进港高铁。发车前 **10 分钟**在始发站显示列车方向三角标号（状态 **`待发车`**），区间行驶期间每秒沿真实铁轨弧长按余弦 S 曲线加减速动力学推进位置与车头航向（状态 **`运行中`**），中间站停靠期间实时倒计时提示发车（状态 **`停靠 xxx (Ns后发车)`**），抵达终点站后保留图标 **10 分钟**（状态 **`已到达`**）随后自动消失；右上角支持 **`关闭车次显示` / `只显示列车标号`（采用与站名标签一致的车标正上方深色圆角框及底部下指小三角箭头）/ `自动展开全量信息牌`（`zoom <= 7` 收敛正上方紧凑标号、`zoom >= 8` 自动展开防碰撞全量信息牌）** 三档互斥模式切换，内置右手法则方向分流、矩形边界射线裁剪引线（`zoom 8–9` 按需启用、`zoom >= 10` 自动隐去）及独立顶层列车图标窗格，确保会车及密集区段信息牌自动错开且绝不遮挡任何列车三角图标；点击标号可展开无感局部刷新的实时停靠时刻表（上下滑动查阅时刻表不受 1 秒刷新频率影响）。
@@ -43,7 +70,7 @@
 2. **交互功能**：
    - **地图点击定位**：点击任意车站圆点或深灰色背景站名标签，即可平滑放大并定位至该车站；点击在途列车三角标号可查看实时停站进度。
    - **左侧面板（可缩回/展开）**：切换 `2009`–`2026` 历史年份、搜索站名/省份/线路/车次（如 `雄商`、`哈伊`、`西安东`、`G1`）、在“按省份分类”、“按线路分类”与“车次信息”间切换，或点击侧边拉手一键收起面板。
-   - **右上角图层与追踪控制**：切换“综合地形水系”与“遥感卫星图”底图、调节矢量线路透明度、互斥叠加 `OpenRailwayMap` 铁轨瓦片与最高限速图层，或一键追踪演示列车。
+   - **右上角图层与追踪控制（可向上收起/展开）**：切换“综合地形水系”与“遥感卫星图”底图、调节矢量线路透明度、互斥叠加 `OpenRailwayMap` 铁轨瓦片与最高限速图层、切换列车显示模式，或点击底部“收起控制栏”向上收起全屏看图。
 
 ---
 
