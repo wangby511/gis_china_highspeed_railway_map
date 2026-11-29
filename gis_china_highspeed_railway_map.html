@@ -222,7 +222,8 @@
             transform: scale(1.28);
         }
 
-        /* 实时列车方向三角标号（独立顶层窗格 z=692）与防重叠悬浮信息牌（次顶层窗格 z=684） */
+        /* 实时列车方向三角标号（独立顶层窗格 z=692）与防重叠悬浮信息牌（次顶层窗格 z=684）
+           注：不使用外层 CSS filter: drop-shadow，改由 SVG 内部描边呈现阴影与高亮，彻底避免移动端 WebKit 为数百个图标分配离屏滤镜显存 */
         .leaflet-liveTrainIconPane-pane .leaflet-marker-icon {
             pointer-events: none !important;
         }
@@ -234,7 +235,6 @@
             align-items: center;
             justify-content: center;
             pointer-events: none;
-            filter: drop-shadow(0 2px 5px rgba(15, 23, 42, 0.35));
         }
         .live-train-arrow-svg {
             width: 28px;
@@ -247,9 +247,14 @@
             pointer-events: visiblePainted;
             cursor: pointer;
         }
-        .live-train-icon-box:hover .live-train-arrow-svg,
-        .live-train-icon-box.is-highlighted .live-train-arrow-svg {
-            filter: drop-shadow(0 0 6px rgba(220, 38, 38, 0.78));
+        .live-train-arrow-svg .arrow-outer-shadow {
+            pointer-events: none;
+            stroke: rgba(15, 23, 42, 0.26);
+            transition: stroke 0.15s ease;
+        }
+        .live-train-icon-box:hover .arrow-outer-shadow,
+        .live-train-icon-box.is-highlighted .arrow-outer-shadow {
+            stroke: rgba(220, 38, 38, 0.62);
         }
         .live-train-label-root {
             position: relative;
@@ -257,15 +262,39 @@
             height: 0;
             pointer-events: none;
         }
-        .live-train-leader-svg {
+        .shared-train-leader-svg {
             position: absolute;
-            left: -340px;
-            top: -260px;
-            width: 680px;
-            height: 520px;
-            overflow: visible;
+            left: 0;
+            top: 0;
+            overflow: hidden;
             pointer-events: none;
-            z-index: 1;
+        }
+        /* 移动端窄屏专项优化 (<768px)：侧栏改为抽屉覆盖层、关闭高耗能实时毛玻璃重采样，桌面端 (>=768px) 完全保持原样 */
+        @media (max-width: 767px) {
+            .left-sidebar-panel {
+                position: absolute;
+                left: 0;
+                top: 0;
+                bottom: 0;
+                z-index: 35;
+                width: min(340px, 88vw);
+                min-width: min(340px, 88vw);
+                box-shadow: 8px 0 28px rgba(15, 23, 42, 0.22);
+            }
+            #timeControlPanel {
+                width: calc(100vw - 24px) !important;
+                right: 12px !important;
+                bottom: 74px !important;
+            }
+            #rightControlPanel,
+            .sidebar-edge-toggle,
+            .top-edge-expand-btn,
+            .clock-pill,
+            .time-control-panel,
+            #mapNoticeToast {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+            }
         }
         .live-train-callout {
             display: none;
@@ -3749,16 +3778,53 @@
         return 0;             // 初始全国全览 (z <= 6)：仅显示省会/直辖市代表车站
     }
 
-    function renderMapLayers() {
-        if (!map || !hsrTrackLayerGroup || !stationMarkerLayerGroup) return;
+    function buildStationPopupHtml(st, isCap, activeLineIds) {
+        const stActiveLines = st.lines
+            .filter(lid => activeLineIds.has(lid))
+            .map(lid => LINE_MAP[lid]);
 
+        const linesHtml = stActiveLines.map(l => `
+            <div class="flex items-center justify-between text-[11px] bg-slate-50 px-2 py-1 rounded border border-slate-200/80">
+                <span class="font-semibold ${l.isSpur ? 'text-[#ef4444]' : 'text-slate-700'}">${l.name}</span>
+                <span class="text-[10px] text-slate-400">${l.openDate}</span>
+            </div>
+        `).join('');
+
+        const roleLabel = isCap ? '省会/直辖市枢纽站' : (st.isHub ? '区域枢纽站' : '沿线客运站');
+        return `
+            <div class="font-sans text-slate-800">
+                <div class="bg-[#0f172a] text-white px-3.5 py-2.5 flex items-center justify-between">
+                    <div>
+                        <div class="text-sm font-bold">${st.name}</div>
+                        <div class="text-[11px] text-slate-300 mt-0.5">${st.province} · ${roleLabel}</div>
+                    </div>
+                    <span class="text-[10px] bg-[#dc2626] text-white px-2 py-0.5 rounded font-semibold">高铁站</span>
+                </div>
+                <div class="p-3 space-y-2.5 bg-white">
+                    <div class="flex items-center justify-between text-xs border-b border-slate-100 pb-2">
+                        <span class="text-slate-500">开始运营日期</span>
+                        <span class="font-bold text-[#dc2626]">${st.openDate}</span>
+                    </div>
+                    <div>
+                        <div class="text-[11px] text-slate-500 font-medium mb-1">途经线路与衔接线路 (${currentYear}年)</div>
+                        <div class="space-y-1 max-h-28 overflow-y-auto custom-scroll">${linesHtml}</div>
+                    </div>
+                    <p class="text-[11px] text-slate-500 leading-relaxed bg-slate-50 p-2 rounded border border-slate-100">${st.desc}</p>
+                    <button onclick="zoomToStationTrack(${st.lat}, ${st.lng}, '${st.name}')" class="w-full py-1.5 bg-red-50 hover:bg-red-100 text-[#dc2626] font-semibold text-xs rounded-md border border-red-200 transition flex items-center justify-center gap-1.5">
+                        <i class="fa-solid fa-satellite"></i>
+                        <span>切换卫星实景俯瞰站场 (16级)</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
+    function renderTrackPolylines() {
+        if (!map || !hsrTrackLayerGroup) return;
         hsrTrackLayerGroup.clearLayers();
-        stationMarkerLayerGroup.clearLayers();
 
         const activeLines = ALL_LINES.filter(l => l.year <= currentYear);
-        const activeLineIds = new Set(activeLines.map(l => l.id));
-
-        // 1. 绘制单根连续实线轨道：联络线/支线用浅红色实线 (#f87171) 先绘，正线干线用深红色实线 (#dc2626) 置顶绘制
+        // 绘制单根连续实线轨道：联络线/支线用浅红色实线 (#f87171) 先绘，正线干线用深红色实线 (#dc2626) 置顶绘制
         const orderedLines = [...activeLines].sort((a, b) => (b.isSpur ? 1 : 0) - (a.isSpur ? 1 : 0));
         orderedLines.forEach(line => {
             const multiCoords = osmTrackGeometries[line.id] || getFallbackCorridorGeom(line.id);
@@ -3782,8 +3848,19 @@
 
             hsrTrackLayerGroup.addLayer(poly);
         });
+    }
 
-        // 2. 计算当前年份各省会/直辖市的首选代表车站（初始化全国视野 z <= 6 时仅显示省会车站，清爽不重叠）
+    // 按当前视口范围 (Viewport Frustum Culling) 增量挂载车站标记与惰性弹窗，避免缩放瞬间挂载全国 1,629 座车站撑爆移动端显存
+    function syncVisibleStationMarkers(forceRebuild = false) {
+        if (!map || !stationMarkerLayerGroup) return;
+
+        if (forceRebuild) {
+            stationMarkerLayerGroup.clearLayers();
+            stationMarkerMap = {};
+        }
+
+        const activeLines = ALL_LINES.filter(l => l.year <= currentYear);
+        const activeLineIds = new Set(activeLines.map(l => l.id));
         const zoom = map.getZoom();
         const tier = getZoomDisplayTier(zoom);
         lastZoomTier = tier;
@@ -3800,17 +3877,45 @@
         });
         const capitalPrimaryNames = new Set(Object.values(bestCapByCity).map(s => s.name));
 
-        // 在初始全国层级 (tier === 0)，地图上仅渲染省会/直辖市车站（及当前点击锁定的目标站）
+        const cullBounds = tier === 0 ? null : map.getBounds().pad(0.25);
         const visibleStations = tier === 0
             ? activeStations.filter(st => capitalPrimaryNames.has(st.name) || st.name === focusedStationName)
-            : activeStations;
+            : activeStations.filter(st => st.name === focusedStationName || cullBounds.contains([st.lat, st.lng]));
 
-        stationMarkerMap = {};
+        const wantSet = new Set(visibleStations.map(st => st.name));
+
+        // 卸载移出当前视野的车站标记
+        Object.keys(stationMarkerMap).forEach(stName => {
+            if (!wantSet.has(stName)) {
+                stationMarkerLayerGroup.removeLayer(stationMarkerMap[stName]);
+                delete stationMarkerMap[stName];
+            }
+        });
 
         visibleStations.forEach(st => {
             const isFocused = focusedStationName === st.name;
             const isCap = capitalPrimaryNames.has(st.name);
             const showHubDot = st.isHub || isCap;
+            const shouldShowPermanentLabel =
+                tier === 3 ||
+                (tier === 2 && (st.isHub || isCap)) ||
+                (tier <= 1 && isCap) ||
+                isFocused;
+            const stateSig = `${currentYear}|${isFocused ? 1 : 0}|${shouldShowPermanentLabel ? 1 : 0}`;
+
+            const existing = stationMarkerMap[st.name];
+            if (existing && existing._stateSig === stateSig) {
+                return;
+            }
+            if (existing) {
+                const wasPopupOpen = existing.isPopupOpen && existing.isPopupOpen();
+                stationMarkerLayerGroup.removeLayer(existing);
+                delete stationMarkerMap[st.name];
+                if (wasPopupOpen) {
+                    focusedStationName = st.name;
+                }
+            }
+
             const markerCls = (showHubDot ? 'hub-station-marker' : 'std-station-marker') + (isFocused ? ' station-focused-pulse' : '');
             const icon = L.divIcon({
                 className: '',
@@ -3821,52 +3926,12 @@
 
             const marker = L.marker([st.lat, st.lng], { icon });
             marker._stationName = st.name;
+            marker._stateSig = stateSig;
             stationMarkerMap[st.name] = marker;
 
-            // 筛选截至当前年份该站已开通的途经/衔接线路
-            const stActiveLines = st.lines
-                .filter(lid => activeLineIds.has(lid))
-                .map(lid => LINE_MAP[lid]);
+            // 点击时按需惰性构建弹窗 HTML，零空闲 DOM 内存占用
+            marker.bindPopup(() => buildStationPopupHtml(st, isCap, activeLineIds), { maxWidth: 280, autoPan: false });
 
-            const linesHtml = stActiveLines.map(l => `
-                <div class="flex items-center justify-between text-[11px] bg-slate-50 px-2 py-1 rounded border border-slate-200/80">
-                    <span class="font-semibold ${l.isSpur ? 'text-[#ef4444]' : 'text-slate-700'}">${l.name}</span>
-                    <span class="text-[10px] text-slate-400">${l.openDate}</span>
-                </div>
-            `).join('');
-
-            const roleLabel = isCap ? '省会/直辖市枢纽站' : (st.isHub ? '区域枢纽站' : '沿线客运站');
-            const popupHtml = `
-                <div class="font-sans text-slate-800">
-                    <div class="bg-[#0f172a] text-white px-3.5 py-2.5 flex items-center justify-between">
-                        <div>
-                            <div class="text-sm font-bold">${st.name}</div>
-                            <div class="text-[11px] text-slate-300 mt-0.5">${st.province} · ${roleLabel}</div>
-                        </div>
-                        <span class="text-[10px] bg-[#dc2626] text-white px-2 py-0.5 rounded font-semibold">高铁站</span>
-                    </div>
-                    <div class="p-3 space-y-2.5 bg-white">
-                        <div class="flex items-center justify-between text-xs border-b border-slate-100 pb-2">
-                            <span class="text-slate-500">开始运营日期</span>
-                            <span class="font-bold text-[#dc2626]">${st.openDate}</span>
-                        </div>
-                        <div>
-                            <div class="text-[11px] text-slate-500 font-medium mb-1">途经线路与衔接线路 (${ currentYear }年)</div>
-                            <div class="space-y-1 max-h-28 overflow-y-auto custom-scroll">${linesHtml}</div>
-                        </div>
-                        <p class="text-[11px] text-slate-500 leading-relaxed bg-slate-50 p-2 rounded border border-slate-100">${st.desc}</p>
-                        <button onclick="zoomToStationTrack(${st.lat}, ${st.lng}, '${st.name}')" class="w-full py-1.5 bg-red-50 hover:bg-red-100 text-[#dc2626] font-semibold text-xs rounded-md border border-red-200 transition flex items-center justify-center gap-1.5">
-                            <i class="fa-solid fa-satellite"></i>
-                            <span>切换卫星实景俯瞰站场 (16级)</span>
-                        </button>
-                    </div>
-                </div>
-            `;
-
-            marker.bindPopup(popupHtml, { maxWidth: 280, autoPan: false });
-
-            // 点击地图上的任意车站圆点：触发 Google Earth 风格抛物线平滑放大并定位至该站
-            marker.off('click');
             marker.on('click', (e) => {
                 L.DomEvent.stopPropagation(e);
                 focusStation(st.name);
@@ -3877,12 +3942,6 @@
                     focusedStationName = null;
                 }
             });
-
-            const shouldShowPermanentLabel =
-                tier === 3 ||
-                (tier === 2 && (st.isHub || isCap)) ||
-                (tier <= 1 && isCap) ||
-                isFocused;
 
             marker.on('tooltipopen', (te) => {
                 const el = te.tooltip && te.tooltip.getElement();
@@ -3907,6 +3966,11 @@
 
             stationMarkerLayerGroup.addLayer(marker);
         });
+    }
+
+    function renderMapLayers() {
+        renderTrackPolylines();
+        syncVisibleStationMarkers(true);
     }
 
     function updateStatsAndSidebar() {
@@ -3944,6 +4008,9 @@
         if (!panel) return;
 
         isRightPanelOpen = typeof forceOpen === 'boolean' ? forceOpen : !isRightPanelOpen;
+        if (isRightPanelOpen && window.innerWidth < 768 && isSidebarOpen) {
+            toggleLeftSidebar(false);
+        }
         panel.classList.toggle('panel-collapsed-up', !isRightPanelOpen);
         if (expandBtn) {
             expandBtn.classList.toggle('hidden', isRightPanelOpen);
@@ -3961,6 +4028,9 @@
         if (!aside) return;
 
         isSidebarOpen = typeof forceOpen === 'boolean' ? forceOpen : !isSidebarOpen;
+        if (isSidebarOpen && window.innerWidth < 768 && isRightPanelOpen) {
+            toggleRightControlPanel(false);
+        }
         aside.classList.toggle('sidebar-collapsed', !isSidebarOpen);
 
         if (edgeBtn && edgeIcon && edgeLabel) {
@@ -4335,7 +4405,7 @@
         updateStatsAndSidebar();
         renderMapLayers();
         if (typeof updateLiveTrainsOnMap === 'function') {
-            updateLiveTrainsOnMap();
+            updateLiveTrainsOnMap(true);
         }
     }
 
@@ -4376,6 +4446,10 @@
         const st = ALL_STATIONS.find(s => s.name === stationName);
         if (!st || !map) return;
 
+        if (window.innerWidth < 768 && isSidebarOpen) {
+            toggleLeftSidebar(false);
+        }
+
         focusedStationName = st.name;
         const maxAllowed = BASE_MAX_ZOOM[currentBaseMap] || 13;
         const defaultTarget = currentBaseMap === 'sat' ? Math.max(map.getZoom(), 15) : 13;
@@ -4387,7 +4461,7 @@
 
         // 若已在目标站正中心且处于目标缩放级，直接高亮并打开弹窗
         if (distDeg < 0.0008 && zoomDiff === 0) {
-            renderMapLayers();
+            syncVisibleStationMarkers();
             const m = stationMarkerMap[st.name];
             if (m) m.openPopup();
             return;
@@ -4404,7 +4478,7 @@
             if (settled) return;
             settled = true;
             isFlyingToStation = false;
-            renderMapLayers();
+            syncVisibleStationMarkers();
             const m = stationMarkerMap[st.name];
             if (m) m.openPopup();
         };
@@ -4454,7 +4528,7 @@
         if (!map) return;
         focusedStationName = null;
         map.closePopup();
-        map.flyTo(getFullViewCenter(), 5, { duration: 1.05, easeLinearity: 0.25 });
+        map.flyTo(getFullViewCenter(), window.innerWidth < 768 ? 4 : 5, { duration: 1.05, easeLinearity: 0.25 });
     }
 
     function setBaseMap(type) {
@@ -4548,13 +4622,15 @@
     // 7. 初始化地图与启动入口
     // ============================================================================
     function initMap() {
+        const isNarrowMobile = window.innerWidth < 768;
         map = L.map('map', {
             center: getFullViewCenter(),
-            zoom: 5,
+            zoom: isNarrowMobile ? 4 : 5,
             minZoom: MAP_MIN_ZOOM,
             maxZoom: BASE_MAX_ZOOM.topo,
             zoomControl: false,
-            preferCanvas: true
+            preferCanvas: true,
+            renderer: L.canvas({ padding: isNarrowMobile ? 0.15 : 0.5 })
         });
 
         L.control.zoom({ position: 'bottomleft' }).addTo(map);
@@ -4610,24 +4686,37 @@
         hsrTrackLayerGroup = L.layerGroup().addTo(map);
         stationMarkerLayerGroup = L.layerGroup().addTo(map);
 
-        // 按缩放层级动态切换车站显示密度（z<=6 仅省会车站 -> z=7/8 全部车站圆点 -> z>=9 全部站名）并重排列车防重叠信息牌
+        // 缩放动画期间暂时隐藏单张引线 SVG 画布，避免移动端双指捏合缩放时对整屏 SVG 反复光栅化
+        map.on('zoomstart', () => {
+            if (sharedTrainLeaderSvg) {
+                sharedTrainLeaderSvg.style.display = 'none';
+            }
+        });
+
+        // 按缩放层级与视口范围增量同步车站显示密度（z<=6 仅省会车站 -> z=7/8 视口内车站圆点 -> z>=9 视口内全部站名）及在途列车
         map.on('zoomend', () => {
             if (!isFlyingToStation) {
-                const nextTier = getZoomDisplayTier(map.getZoom());
-                if (nextTier !== lastZoomTier) {
-                    const openName = focusedStationName;
-                    renderMapLayers();
-                    if (openName && stationMarkerMap[openName]) {
-                        stationMarkerMap[openName].openPopup();
-                    }
+                const openName = focusedStationName;
+                syncVisibleStationMarkers();
+                if (openName && stationMarkerMap[openName] && !stationMarkerMap[openName].isPopupOpen()) {
+                    // 仅在原弹窗已打开时保持
                 }
             }
-                layoutVisibleTrainLabels(true);
+            updateLiveTrainsOnMap(true);
         });
 
         map.on('moveend', () => {
-            layoutVisibleTrainLabels(true);
+            if (!isFlyingToStation) {
+                syncVisibleStationMarkers();
+            }
+            updateLiveTrainsOnMap(true);
         });
+
+        // 仅在窄屏手机端 (<768px) 初始自动收起左右面板，释放全屏视野并降低合成层开销；PC 端 (>=768px) 保持默认展开不受影响
+        if (isNarrowMobile) {
+            toggleLeftSidebar(false);
+            toggleRightControlPanel(false);
+        }
 
         ALL_LINES.forEach(line => {
             osmTrackGeometries[line.id] = getFallbackCorridorGeom(line.id);
@@ -4654,7 +4743,9 @@
     let hoveredTrainNo = null;
     let hoverClearTimer = null;
     let hoverFreezeUntil = 0;
-    let liveTrainLeaderGroup = null;
+    let sharedTrainLeaderSvg = null;
+    let sharedLeaderHaloPath = null;
+    let sharedLeaderCorePath = null;
     let liveTrainIconGroup = null;
     let liveTrainLabelGroup = null;
     let compiledTrains = [];
@@ -5245,7 +5336,6 @@
 
             rec.arrowMarker.setZIndexOffset(zOff);
             rec.labelMarker.setZIndexOffset(zOff);
-            if (rec.leaderMarker) rec.leaderMarker.setZIndexOffset(zOff);
 
             const iconEl = rec.arrowMarker.getElement();
             const labelEl = rec.labelMarker.getElement();
@@ -5267,7 +5357,6 @@
             hoveredTrainNo = key;
             if (prevKey && liveTrainMarkers[prevKey]) {
                 const prevRec = liveTrainMarkers[prevKey];
-                prevRec.leaderMarker.setLatLng(prevRec.latLng);
                 prevRec.labelMarker.setLatLng(prevRec.latLng);
             }
             syncTrainHighlightStates();
@@ -5282,7 +5371,6 @@
                 hoverFreezeUntil = Date.now() + 450;
                 if (liveTrainMarkers[key]) {
                     const rec = liveTrainMarkers[key];
-                    rec.leaderMarker.setLatLng(rec.latLng);
                     rec.labelMarker.setLatLng(rec.latLng);
                 }
                 syncTrainHighlightStates();
@@ -5293,20 +5381,33 @@
     function removeTrainMarkerRecord(key) {
         const rec = liveTrainMarkers[key];
         if (!rec) return;
-        if (liveTrainLeaderGroup && rec.leaderMarker) liveTrainLeaderGroup.removeLayer(rec.leaderMarker);
         if (liveTrainIconGroup && rec.arrowMarker) liveTrainIconGroup.removeLayer(rec.arrowMarker);
         if (liveTrainLabelGroup && rec.labelMarker) liveTrainLabelGroup.removeLayer(rec.labelMarker);
         delete liveTrainMarkers[key];
     }
 
+    function clearSharedLeaderOverlay() {
+        if (sharedTrainLeaderSvg) {
+            sharedTrainLeaderSvg.style.display = 'none';
+        }
+        if (sharedLeaderHaloPath) sharedLeaderHaloPath.setAttribute('d', '');
+        if (sharedLeaderCorePath) sharedLeaderCorePath.setAttribute('d', '');
+    }
+
     // 屏幕像素空间实时防碰撞布局引擎：
     // 1) 按列车运行方向右手法则自然分流上下行会车信息牌；
-    // 2) 将所有在途列车三角图标设为硬禁区，配合三层独立窗格 (指引线 676 < 信息牌 684 < 列车图标 692)，确保车次信息永不遮挡列车图标、指引线永不插入矩形框内部；
-    // 3) 仅在自动展开中距离视野 (zoom < 10) 绘制精确裁剪至矩形外边框的红线，“只显示列车标号”模式及放大视野 (zoom >= 10) 自动隐藏红线。
+    // 2) 将所有在途列车三角图标设为硬禁区，配合三层独立窗格 (单张共享指引线画布 676 < 信息牌 684 < 列车图标 692)，确保车次信息永不遮挡列车图标、指引线永不插入矩形框内部；
+    // 3) 全图共用唯一 1 张视口级 SVG 绘制所有引线（替代数百个独立 680x520 SVG 合成层），彻底杜绝移动端缩放显存峰值崩溃。
     function layoutVisibleTrainLabels(forceSolve = false) {
-        if (!map || !showLiveTrains) return;
+        if (!map || !showLiveTrains) {
+            clearSharedLeaderOverlay();
+            return;
+        }
         const keys = Object.keys(liveTrainMarkers);
-        if (keys.length === 0) return;
+        if (keys.length === 0) {
+            clearSharedLeaderOverlay();
+            return;
+        }
 
         const mapSize = map.getSize();
         const vw = mapSize.x;
@@ -5333,11 +5434,9 @@
 
             rec.arrowMarker.setZIndexOffset(zOff);
             rec.labelMarker.setZIndexOffset(zOff);
-            if (rec.leaderMarker) rec.leaderMarker.setZIndexOffset(zOff);
 
             const iconEl = rec.arrowMarker.getElement();
             const labelEl = rec.labelMarker.getElement();
-            const leaderEl = rec.leaderMarker ? rec.leaderMarker.getElement() : null;
             const iconBoxEl = iconEl ? iconEl.querySelector('.live-train-icon-box') : null;
             const labelRootEl = labelEl ? labelEl.querySelector('.live-train-label-root') : null;
 
@@ -5361,10 +5460,7 @@
                 isHighlighted,
                 labelRootEl,
                 calloutEl: labelRootEl ? labelRootEl.querySelector('.live-train-callout') : null,
-                miniEl: labelRootEl ? labelRootEl.querySelector('.live-train-mini-tag') : null,
-                leaderSvgEl: leaderEl ? leaderEl.querySelector('.live-train-leader-svg') : null,
-                haloLineEl: leaderEl ? leaderEl.querySelector('.leader-halo') : null,
-                coreLineEl: leaderEl ? leaderEl.querySelector('.leader-core') : null
+                miniEl: labelRootEl ? labelRootEl.querySelector('.live-train-mini-tag') : null
             });
         });
 
@@ -5393,11 +5489,7 @@
         });
 
         if (visibleItems.length === 0) {
-            items.forEach(item => {
-                if (item.leaderSvgEl && item.leaderSvgEl.style.display !== 'none') {
-                    item.leaderSvgEl.style.display = 'none';
-                }
-            });
+            clearSharedLeaderOverlay();
             return;
         }
 
@@ -5674,9 +5766,12 @@
             });
         });
 
-        // 第五阶段：批量写入 CSS 位移与精确裁剪至矩形外边框的描边指引线坐标
+        // 第五阶段：批量写入 CSS 位移，并在全图唯一共享的视口级 SVG 上绘制精确裁剪至矩形外边框的红线
         // 规则：1) “只显示列车标号”模式及紧凑微标 (!showFull) 不画红线；2) 放大视野 (zoom >= 10) 不画红线；
         //       3) 仅在中距离全量展开时绘制，且末端 (bx, by) 严格停留在矩形外边缘，绝不插入矩形内部。
+        const leaderSegments = [];
+        const drawLeadersForZoom = (liveTrainDisplayMode !== 'mini') && (zoom < 10);
+
         items.forEach(item => {
             if (item.showFull && item.calloutEl) {
                 const dx = Math.round(item.dx || 0);
@@ -5685,12 +5780,7 @@
                 if (item.calloutEl.style.transform !== nextTf) {
                     item.calloutEl.style.transform = nextTf;
                 }
-            }
-            if (item.leaderSvgEl && item.haloLineEl && item.coreLineEl) {
-                const dx = Math.round(item.dx || 0);
-                const dy = Math.round(item.dy || 0);
-                const wantLeader = item.inView && item.showFull && liveTrainDisplayMode !== 'mini' && zoom < 10;
-                if (wantLeader) {
+                if (drawLeadersForZoom && item.inView) {
                     const dist = Math.max(1, Math.hypot(dx, dy));
                     const hw = (item.w || 190) * 0.5;
                     const hh = (item.h || 58) * 0.5;
@@ -5704,27 +5794,35 @@
                     const borderDist = Math.hypot(bx, by);
 
                     if (borderDist > 14.0) {
-                        const x1 = ((dx / dist) * 12.5).toFixed(1);
-                        const y1 = ((dy / dist) * 12.5).toFixed(1);
-                        const x2 = bx.toFixed(1);
-                        const y2 = by.toFixed(1);
-                        item.leaderSvgEl.style.display = 'block';
-                        item.haloLineEl.setAttribute('x1', x1);
-                        item.haloLineEl.setAttribute('y1', y1);
-                        item.haloLineEl.setAttribute('x2', x2);
-                        item.haloLineEl.setAttribute('y2', y2);
-                        item.coreLineEl.setAttribute('x1', x1);
-                        item.coreLineEl.setAttribute('y1', y1);
-                        item.coreLineEl.setAttribute('x2', x2);
-                        item.coreLineEl.setAttribute('y2', y2);
-                    } else {
-                        item.leaderSvgEl.style.display = 'none';
+                        // 若该车次正悬停且暂缓了 labelMarker 亚像素位移，使用 labelMarker 当前容器坐标对齐引线端点
+                        const lblPt = (hoveredTrainNo === item.key)
+                            ? map.latLngToContainerPoint(item.rec.labelMarker.getLatLng())
+                            : { x: item.tx, y: item.ty };
+                        const x1 = (item.tx + (dx / dist) * 12.5).toFixed(1);
+                        const y1 = (item.ty + (dy / dist) * 12.5).toFixed(1);
+                        const x2 = (lblPt.x + bx).toFixed(1);
+                        const y2 = (lblPt.y + by).toFixed(1);
+                        leaderSegments.push(`M${x1} ${y1}L${x2} ${y2}`);
                     }
-                } else {
-                    item.leaderSvgEl.style.display = 'none';
                 }
             }
         });
+
+        if (sharedTrainLeaderSvg && sharedLeaderHaloPath && sharedLeaderCorePath) {
+            if (leaderSegments.length > 0) {
+                const topLeftLayerPt = map.containerPointToLayerPoint([0, 0]);
+                L.DomUtil.setPosition(sharedTrainLeaderSvg, topLeftLayerPt);
+                sharedTrainLeaderSvg.setAttribute('width', String(vw));
+                sharedTrainLeaderSvg.setAttribute('height', String(vh));
+                sharedTrainLeaderSvg.setAttribute('viewBox', `0 0 ${vw} ${vh}`);
+                const dPath = leaderSegments.join('');
+                sharedLeaderHaloPath.setAttribute('d', dPath);
+                sharedLeaderCorePath.setAttribute('d', dPath);
+                sharedTrainLeaderSvg.style.display = 'block';
+            } else {
+                clearSharedLeaderOverlay();
+            }
+        }
     }
 
     function syncFollowButtonUI() {
@@ -5774,7 +5872,7 @@
     }
 
     function updateLiveTrainsOnMap(forceSolve = false) {
-        if (!map || !liveTrainLeaderGroup || !liveTrainIconGroup || !liveTrainLabelGroup) return;
+        if (!map || !liveTrainIconGroup || !liveTrainLabelGroup) return;
 
         const nowMs = getCurrentSimEpochMs();
         const bj = epochToBeijingParts(nowMs);
@@ -5785,10 +5883,15 @@
 
         if (!showLiveTrains) {
             Object.keys(liveTrainMarkers).forEach(key => removeTrainMarkerRecord(key));
+            clearSharedLeaderOverlay();
             if (badgeEl) badgeEl.textContent = '已关闭';
             if (quickEl) quickEl.textContent = '实时车次显示已关闭，勾选上方任一显示模式即可恢复。';
             return;
         }
+
+        const curZoom = map.getZoom();
+        // 放大至 >= 7 级后启用视口裁剪，仅挂载屏幕视野（含 30% 缓冲边距）内的列车 DOM 标记，全国统计数字仍按全网计算
+        const trainCullBounds = curZoom >= 7 ? map.getBounds().pad(0.30) : null;
 
         let activeCount = 0;
         let runningCount = 0;
@@ -5819,37 +5922,36 @@
             else if (state.statusKey === 'waiting') waitingCount++;
             else if (state.statusKey === 'arrived') arrivedCount++;
 
+            const latLng = [state.lat, state.lng];
+            if (followTrainNo === key && !isFlyingToStation) {
+                map.panTo(latLng, { animate: true, duration: 0.85 });
+            }
+
+            const shouldMountDom = !trainCullBounds ||
+                                   trainCullBounds.contains(latLng) ||
+                                   key === focusedTrainNo ||
+                                   key === followTrainNo;
+
+            if (!shouldMountDom) {
+                if (liveTrainMarkers[key]) {
+                    removeTrainMarkerRecord(key);
+                }
+                if (hoveredTrainNo === key) {
+                    hoveredTrainNo = null;
+                }
+                return;
+            }
+
             const badgeColorCls = getStatusBadgeClasses(state.statusKey, 'light');
             const displayMiniCode = state.activeCode || train.code;
-            const latLng = [state.lat, state.lng];
 
             let rec = liveTrainMarkers[key];
             if (!rec) {
-                const leaderHtml = `
-                    <div class="live-train-label-root">
-                        <svg class="live-train-leader-svg" viewBox="-340 -260 680 520" style="display: none;">
-                            <line class="leader-halo" x1="0" y1="0" x2="0" y2="-30" stroke="rgba(255,255,255,0.92)" stroke-width="3.2" stroke-linecap="round" />
-                            <line class="leader-core" x1="0" y1="0" x2="0" y2="-30" stroke="#dc2626" stroke-width="1.5" stroke-linecap="round" />
-                        </svg>
-                    </div>
-                `;
-                const leaderIcon = L.divIcon({
-                    className: '',
-                    html: leaderHtml,
-                    iconSize: [0, 0],
-                    iconAnchor: [0, 0]
-                });
-                const leaderMarker = L.marker(latLng, {
-                    icon: leaderIcon,
-                    pane: 'liveTrainLeaderPane',
-                    interactive: false,
-                    zIndexOffset: 2000
-                });
-
                 const arrowHtml = `
                     <div class="live-train-icon-box" data-train="${train.code}">
                         <svg class="live-train-arrow-svg" viewBox="0 0 28 28" style="transform: rotate(${state.bearing.toFixed(1)}deg);">
-                            <polygon points="14,2 25,25 14,19.2 3,25" fill="#ffffff" stroke="#ffffff" stroke-width="3.6" stroke-linejoin="round" />
+                            <polygon class="arrow-outer-shadow" points="14,1.6 25.4,25.3 14,19.5 2.6,25.3" fill="none" stroke-width="4.8" stroke-linejoin="round" />
+                            <polygon points="14,2 25,25 14,19.2 3,25" fill="#ffffff" stroke="#ffffff" stroke-width="3.4" stroke-linejoin="round" />
                             <polygon points="14,2.5 24.5,24.5 14,19 3.5,24.5" fill="#ffffff" stroke="#dc2626" stroke-width="2.5" stroke-linejoin="round" />
                             <polygon points="14,4.8 18.5,14.5 14,12.5 9.5,14.5" fill="#dc2626" />
                         </svg>
@@ -5894,15 +5996,33 @@
                     zIndexOffset: 2000
                 });
 
-                const popupEl = createTrainPopupElement(train);
-                syncTrainPopupDOM(popupEl, train, state, bj.timeStr);
+                rec = {
+                    arrowMarker,
+                    labelMarker,
+                    popupEl: null,
+                    latLng,
+                    bearing: state.bearing,
+                    lastSlotKey: ''
+                };
 
-                arrowMarker.bindPopup(popupEl, { maxWidth: 315, autoPan: false });
-                arrowMarker.on('popupopen', () => {
-                    focusedTrainNo = key;
+                // 按需惰性构建停靠时刻表弹窗 DOM（未点击列车时不占用任何隐藏 DOM 节点）
+                arrowMarker.bindPopup(() => {
+                    if (!rec.popupEl) {
+                        rec.popupEl = createTrainPopupElement(train);
+                    }
                     const curBj = epochToBeijingParts(getCurrentSimEpochMs());
                     const curSt = evaluateTrainStateAtSec(train, curBj.secOfDay);
-                    syncTrainPopupDOM(popupEl, train, curSt, curBj.timeStr);
+                    syncTrainPopupDOM(rec.popupEl, train, curSt, curBj.timeStr);
+                    return rec.popupEl;
+                }, { maxWidth: 315, autoPan: false });
+
+                arrowMarker.on('popupopen', () => {
+                    focusedTrainNo = key;
+                    if (rec.popupEl) {
+                        const curBj = epochToBeijingParts(getCurrentSimEpochMs());
+                        const curSt = evaluateTrainStateAtSec(train, curBj.secOfDay);
+                        syncTrainPopupDOM(rec.popupEl, train, curSt, curBj.timeStr);
+                    }
                     layoutVisibleTrainLabels(true);
                 });
                 arrowMarker.on('popupclose', () => {
@@ -5918,7 +6038,6 @@
                     handleTrainClickInteraction(train);
                 });
 
-                liveTrainLeaderGroup.addLayer(leaderMarker);
                 liveTrainIconGroup.addLayer(arrowMarker);
                 liveTrainLabelGroup.addLayer(labelMarker);
 
@@ -5938,15 +6057,7 @@
                     });
                 }
 
-                liveTrainMarkers[key] = {
-                    leaderMarker,
-                    arrowMarker,
-                    labelMarker,
-                    popupEl,
-                    latLng,
-                    bearing: state.bearing,
-                    lastSlotKey: ''
-                };
+                liveTrainMarkers[key] = rec;
             } else {
                 const posChanged = Math.abs(rec.latLng[0] - latLng[0]) > 1e-7 || Math.abs(rec.latLng[1] - latLng[1]) > 1e-7;
                 rec.latLng = latLng;
@@ -5954,8 +6065,7 @@
                 if (posChanged) {
                     rec.arrowMarker.setLatLng(latLng);
                     // 仅在中远景 (zoom <= 9，每秒亚像素微移 <0.3px) 悬停时暂缓更新信息牌坐标防边缘滑脱；近景放大时始终实时同步紧随车标
-                    if (hoveredTrainNo !== key || map.getZoom() >= 10) {
-                        rec.leaderMarker.setLatLng(latLng);
+                    if (hoveredTrainNo !== key || curZoom >= 10) {
                         rec.labelMarker.setLatLng(latLng);
                     }
                 }
@@ -5984,13 +6094,9 @@
                     }
                 }
 
-                if (rec.arrowMarker.isPopupOpen()) {
+                if (rec.popupEl && rec.arrowMarker.isPopupOpen()) {
                     syncTrainPopupDOM(rec.popupEl, train, state, bj.timeStr);
                 }
-            }
-
-            if (followTrainNo === key && !isFlyingToStation) {
-                map.panTo(latLng, { animate: true, duration: 0.85 });
             }
         });
 
@@ -6151,7 +6257,7 @@
         if (state.active) {
             hideMapNotice();
             focusedTrainNo = train.trainNo;
-            updateLiveTrainsOnMap();
+            updateLiveTrainsOnMap(true);
             const targetZ = Math.max(map.getZoom(), 9);
             map.flyTo([state.lat, state.lng], Math.min(BASE_MAX_ZOOM[currentBaseMap] || 13, targetZ), {
                 duration: 1.0,
@@ -6221,12 +6327,16 @@
             return;
         }
 
+        if (window.innerWidth < 768 && isSidebarOpen) {
+            toggleLeftSidebar(false);
+        }
         focusLiveTrainByObj(train);
     }
 
     function openTrainTabOrDemo() {
         if (currentYear < 2016) setYear(2026);
         if (liveTrainDisplayMode === 'off') setLiveTrainDisplayMode('auto');
+        if (window.innerWidth < 768 && isRightPanelOpen) toggleRightControlPanel(false);
         if (!isSidebarOpen) toggleLeftSidebar(true);
         switchTab('train');
 
@@ -6239,7 +6349,30 @@
     }
 
     function initLiveTrainSystem() {
-        liveTrainLeaderGroup = L.layerGroup().addTo(map);
+        const leaderPane = map.getPane('liveTrainLeaderPane');
+        if (leaderPane && !sharedTrainLeaderSvg) {
+            const svgNS = 'http://www.w3.org/2000/svg';
+            sharedTrainLeaderSvg = document.createElementNS(svgNS, 'svg');
+            sharedTrainLeaderSvg.setAttribute('id', 'sharedTrainLeaderSvg');
+            sharedTrainLeaderSvg.setAttribute('class', 'shared-train-leader-svg');
+            sharedTrainLeaderSvg.style.display = 'none';
+
+            sharedLeaderHaloPath = document.createElementNS(svgNS, 'path');
+            sharedLeaderHaloPath.setAttribute('fill', 'none');
+            sharedLeaderHaloPath.setAttribute('stroke', 'rgba(255,255,255,0.92)');
+            sharedLeaderHaloPath.setAttribute('stroke-width', '3.2');
+            sharedLeaderHaloPath.setAttribute('stroke-linecap', 'round');
+
+            sharedLeaderCorePath = document.createElementNS(svgNS, 'path');
+            sharedLeaderCorePath.setAttribute('fill', 'none');
+            sharedLeaderCorePath.setAttribute('stroke', '#dc2626');
+            sharedLeaderCorePath.setAttribute('stroke-width', '1.5');
+            sharedLeaderCorePath.setAttribute('stroke-linecap', 'round');
+
+            sharedTrainLeaderSvg.appendChild(sharedLeaderHaloPath);
+            sharedTrainLeaderSvg.appendChild(sharedLeaderCorePath);
+            leaderPane.appendChild(sharedTrainLeaderSvg);
+        }
         liveTrainLabelGroup = L.layerGroup().addTo(map);
         liveTrainIconGroup = L.layerGroup().addTo(map);
         if (compiledTrains.length === 0) {
