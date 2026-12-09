@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="referrer" content="origin-when-cross-origin">
-    <title>中国高速铁路 GIS 综合地理与历史演进系统 (2009–2026)</title>
+    <title>中国高速铁路历史演进及车次实时地图 (2009–2026)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -446,14 +446,14 @@
     <!-- 左侧浅白色主题导航栏（支持一键缩回/展开） -->
     <aside id="leftSidebar" class="left-sidebar-panel h-full bg-white border-r border-slate-200 flex flex-col z-20 shadow-sm overflow-hidden">
         <!-- 顶部深海蓝 Header -->
-        <div class="bg-[#0f172a] text-white px-3.5 py-3.5 flex items-center justify-between shrink-0 min-w-[350px]">
-            <div class="flex items-center gap-2.5 min-w-0">
+        <div class="bg-[#0f172a] text-white px-3.5 py-3 flex items-center justify-between gap-1 shrink-0 min-w-[336px] sm:min-w-[350px]">
+            <div class="flex items-center gap-2 min-w-0">
                 <div class="w-9 h-9 rounded-lg bg-[#dc2626] flex items-center justify-center text-white shadow-sm shrink-0">
                     <i class="fa-solid fa-train-subway text-lg"></i>
                 </div>
                 <div class="min-w-0">
-                    <h1 class="text-[14.5px] font-bold tracking-tight leading-snug truncate">中国高速铁路历史演进</h1>
-                    <p class="text-[10.5px] text-slate-400 truncate">GIS 综合地理与线路系统 (2009–2026)</p>
+                    <h1 class="text-[13.5px] font-bold tracking-tight leading-[1.28]"><span class="block">中国高速铁路历史演进</span><span class="block">及车次实时地图</span></h1>
+                    <p class="text-[10px] text-slate-400 whitespace-nowrap mt-0.5">GIS 综合地理与线路系统 (2009–2026)</p>
                 </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -468,7 +468,7 @@
         </div>
 
         <!-- 三列核心指标栏 -->
-        <div class="grid grid-cols-3 divide-x divide-slate-200 border-b border-slate-200 bg-white shrink-0 min-w-[350px]">
+        <div class="grid grid-cols-3 divide-x divide-slate-200 border-b border-slate-200 bg-white shrink-0 min-w-[336px] sm:min-w-[350px]">
             <div class="py-2.5 px-2 text-center">
                 <div class="text-[11px] text-slate-400 font-medium">已开通线路</div>
                 <div id="statLinesCount" class="text-[14px] font-bold text-slate-800 mt-0.5">260 条</div>
@@ -483,14 +483,29 @@
             </div>
         </div>
 
-        <!-- 年份选择器 (2009 - 2026) -->
-        <div class="px-3.5 py-2.5 bg-slate-50/70 border-b border-slate-200 shrink-0 min-w-[350px]">
+        <!-- 实时车次模式与历史年份选择器 (2009 - 2026) -->
+        <div class="px-3.5 py-2.5 bg-slate-50/70 border-b border-slate-200 shrink-0 min-w-[336px] sm:min-w-[350px]">
+            <!-- 选择展示实时车次 -->
+            <div class="mb-2.5 pb-2.5 border-b border-slate-200/80">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5">
+                        <i class="fa-solid fa-location-arrow text-[#dc2626]"></i>
+                        选择展示实时车次
+                    </span>
+                    <span id="liveModeStatusBadge" class="text-[11px] font-bold text-[#dc2626] bg-red-50 px-2 py-0.5 rounded border border-red-200">实时车次开启</span>
+                </div>
+                <div class="grid grid-cols-6 gap-1">
+                    <button id="btnLiveTrainRouteMap" onclick="selectLiveTrainMapMode()" class="col-span-6 py-1.5 rounded-md text-[11px] font-semibold transition border bg-[#dc2626] text-white border-[#dc2626] shadow-xs cursor-pointer">车次实时路线地图</button>
+                </div>
+            </div>
+
+            <!-- 选择历史年份 (累计开通版图) -->
             <div class="flex items-center justify-between mb-1.5">
                 <span class="text-[11px] font-semibold text-slate-600 flex items-center gap-1.5">
                     <i class="fa-regular fa-calendar-check text-[#dc2626]"></i>
                     选择历史年份 (累计开通版图)
                 </span>
-                <span id="activeYearBadge" class="text-[11px] font-bold text-[#dc2626] bg-red-50 px-2 py-0.5 rounded border border-red-200">截至 2026 年迄今</span>
+                <span id="activeYearBadge" class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">截至 2026 年迄今</span>
             </div>
             <div class="grid grid-cols-6 gap-1" id="yearButtonsGroup">
                 <button onclick="setYear(2009)" data-year="2009" class="year-btn py-1.5 rounded-md text-[11px] font-semibold transition border bg-white text-slate-700 border-slate-200 hover:bg-slate-100">2009</button>
@@ -510,7 +525,7 @@
                 <button onclick="setYear(2023)" data-year="2023" class="year-btn py-1.5 rounded-md text-[11px] font-semibold transition border bg-white text-slate-700 border-slate-200 hover:bg-slate-100">2023</button>
                 <button onclick="setYear(2024)" data-year="2024" class="year-btn py-1.5 rounded-md text-[11px] font-semibold transition border bg-white text-slate-700 border-slate-200 hover:bg-slate-100">2024</button>
                 <button onclick="setYear(2025)" data-year="2025" class="year-btn py-1.5 rounded-md text-[11px] font-semibold transition border bg-white text-slate-700 border-slate-200 hover:bg-slate-100">2025</button>
-                <button onclick="setYear(2026)" data-year="2026" class="year-btn py-1.5 rounded-md text-[11px] font-semibold transition border bg-[#dc2626] text-white border-[#dc2626] shadow-xs">2026</button>
+                <button onclick="setYear(2026)" data-year="2026" class="year-btn py-1.5 rounded-md text-[11px] font-semibold transition border bg-white text-slate-700 border-slate-200 hover:bg-slate-100">2026</button>
             </div>
             <div id="yearHistoryNote" class="mt-2 text-[11px] text-slate-600 bg-white px-2.5 py-1.5 rounded-md border border-slate-200/90 leading-relaxed">
                 载入年度历史概览...
@@ -2865,6 +2880,8 @@
     let stationMarkerMap = {};
 
     let currentYear = 2026;
+    let isLiveTrainMapMode = true;
+    let lastActiveTrainDisplayMode = 'auto';
     let currentTab = 'province';
     let currentSearchQuery = '';
     let trackOpacity = 1.0;
@@ -3982,13 +3999,37 @@
         document.getElementById('statLinesCount').textContent = `${activeLines.length} 条`;
         document.getElementById('statStationsCount').textContent = `${activeStations.length} 座`;
         document.getElementById('statProvincesCount').textContent = `${activeProvinces.size} 省市`;
-        document.getElementById('activeYearBadge').textContent = currentYear === 2026 ? '截至 2026 年迄今' : `截至 ${currentYear} 年底`;
+
+        const liveBadgeEl = document.getElementById('liveModeStatusBadge');
+        const yearBadgeEl = document.getElementById('activeYearBadge');
+        const liveBtnEl = document.getElementById('btnLiveTrainRouteMap');
+
+        if (liveBtnEl) {
+            liveBtnEl.className = isLiveTrainMapMode
+                ? 'col-span-6 py-1.5 rounded-md text-[11px] font-semibold transition border bg-[#dc2626] text-white border-[#dc2626] shadow-xs cursor-pointer'
+                : 'col-span-6 py-1.5 rounded-md text-[11px] font-semibold transition border bg-white text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer';
+        }
+
+        if (liveBadgeEl) {
+            liveBadgeEl.textContent = isLiveTrainMapMode ? '实时车次开启' : '车次已隐藏';
+            liveBadgeEl.className = isLiveTrainMapMode
+                ? 'text-[11px] font-bold text-[#dc2626] bg-red-50 px-2 py-0.5 rounded border border-red-200'
+                : 'text-[11px] font-semibold text-slate-400 bg-slate-100 px-2 py-0.5 rounded border border-slate-200';
+        }
+
+        if (yearBadgeEl) {
+            yearBadgeEl.textContent = currentYear === 2026 ? '截至 2026 年迄今' : `截至 ${currentYear} 年底`;
+            yearBadgeEl.className = !isLiveTrainMapMode
+                ? 'text-[11px] font-bold text-[#dc2626] bg-red-50 px-2 py-0.5 rounded border border-red-200'
+                : 'text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-slate-200';
+        }
+
         document.getElementById('yearHistoryNote').textContent = YEAR_NOTES[currentYear] || '';
 
         document.querySelectorAll('.year-btn').forEach(btn => {
             const y = Number(btn.getAttribute('data-year'));
             const spanCls = btn.getAttribute('data-span') ? ' ' + btn.getAttribute('data-span') : '';
-            if (y === currentYear) {
+            if (!isLiveTrainMapMode && y === currentYear) {
                 btn.className = 'year-btn' + spanCls + ' py-1.5 rounded-md text-[11px] font-semibold transition border bg-[#dc2626] text-white border-[#dc2626] shadow-xs';
             } else {
                 btn.className = 'year-btn' + spanCls + ' py-1.5 rounded-md text-[11px] font-semibold transition border bg-white text-slate-700 border-slate-200 hover:bg-slate-100';
@@ -4400,17 +4441,7 @@
         });
     }
 
-    function setYear(year) {
-        currentYear = year;
-        updateStatsAndSidebar();
-        renderMapLayers();
-        if (typeof updateLiveTrainsOnMap === 'function') {
-            updateLiveTrainsOnMap(true);
-        }
-    }
-
-    function switchTab(tab) {
-        currentTab = tab;
+    function syncSidebarTabButtons() {
         const tabMap = {
             province: document.getElementById('tabBtnProvince'),
             line: document.getElementById('tabBtnLine'),
@@ -4420,9 +4451,73 @@
         const idleCls = 'py-2.5 text-[11.5px] font-semibold flex items-center justify-center gap-1 border-b-2 border-transparent text-slate-500 hover:text-slate-800 transition';
         Object.keys(tabMap).forEach(key => {
             if (tabMap[key]) {
-                tabMap[key].className = key === tab ? activeCls : idleCls;
+                tabMap[key].className = key === currentTab ? activeCls : idleCls;
             }
         });
+    }
+
+    function selectLiveTrainMapMode() {
+        const yearChanged = (currentYear !== 2026);
+        isLiveTrainMapMode = true;
+        currentYear = 2026;
+        const restoreMode = (lastActiveTrainDisplayMode === 'mini') ? 'mini' : 'auto';
+        liveTrainDisplayMode = restoreMode;
+        showLiveTrains = true;
+        if (typeof syncTrainModeCheckboxes === 'function') {
+            syncTrainModeCheckboxes();
+        }
+        updateStatsAndSidebar();
+        if (yearChanged) {
+            renderMapLayers();
+        }
+        if (typeof updateLiveTrainsOnMap === 'function') {
+            updateLiveTrainsOnMap(true);
+        }
+    }
+
+    function setYear(year) {
+        const yearChanged = (currentYear !== year);
+        isLiveTrainMapMode = false;
+        currentYear = year;
+        if (typeof liveTrainDisplayMode !== 'undefined' && liveTrainDisplayMode !== 'off') {
+            lastActiveTrainDisplayMode = liveTrainDisplayMode;
+        }
+        liveTrainDisplayMode = 'off';
+        showLiveTrains = false;
+        if (followTrainNo) {
+            followTrainNo = null;
+            if (typeof syncFollowButtonUI === 'function') syncFollowButtonUI();
+        }
+        if (focusedTrainNo) {
+            const rec = liveTrainMarkers[focusedTrainNo];
+            if (rec && rec.arrowMarker && rec.arrowMarker.isPopupOpen()) {
+                map.closePopup();
+            }
+            focusedTrainNo = null;
+        }
+        hoveredTrainNo = null;
+        if (typeof toggleTimeControlPanel === 'function') {
+            toggleTimeControlPanel(false);
+        }
+        if (typeof syncTrainModeCheckboxes === 'function') {
+            syncTrainModeCheckboxes();
+        }
+        if (currentTab === 'train') {
+            currentTab = 'line';
+            syncSidebarTabButtons();
+        }
+        updateStatsAndSidebar();
+        if (yearChanged) {
+            renderMapLayers();
+        }
+        if (typeof updateLiveTrainsOnMap === 'function') {
+            updateLiveTrainsOnMap(true);
+        }
+    }
+
+    function switchTab(tab) {
+        currentTab = tab;
+        syncSidebarTabButtons();
         updateStatsAndSidebar();
     }
 
@@ -5839,18 +5934,43 @@
         }
     }
 
-    function setLiveTrainDisplayMode(mode) {
-        if (mode !== 'off' && mode !== 'mini' && mode !== 'auto') mode = 'auto';
-        liveTrainDisplayMode = mode;
-        showLiveTrains = (mode !== 'off');
-
+    function syncTrainModeCheckboxes() {
         const chkOff = document.getElementById('chkTrainModeOff');
         const chkMini = document.getElementById('chkTrainModeMini');
         const chkAuto = document.getElementById('chkTrainModeAuto');
-        if (chkOff) chkOff.checked = (mode === 'off');
-        if (chkMini) chkMini.checked = (mode === 'mini');
-        if (chkAuto) chkAuto.checked = (mode === 'auto');
+        if (chkOff) chkOff.checked = (liveTrainDisplayMode === 'off');
+        if (chkMini) chkMini.checked = (liveTrainDisplayMode === 'mini');
+        if (chkAuto) chkAuto.checked = (liveTrainDisplayMode === 'auto');
+    }
 
+    function setLiveTrainDisplayMode(mode) {
+        if (mode !== 'off' && mode !== 'mini' && mode !== 'auto') mode = 'auto';
+        if (mode === 'off') {
+            if (liveTrainDisplayMode !== 'off') {
+                lastActiveTrainDisplayMode = liveTrainDisplayMode;
+            }
+            liveTrainDisplayMode = 'off';
+            showLiveTrains = false;
+            if (isLiveTrainMapMode) {
+                isLiveTrainMapMode = false;
+                updateStatsAndSidebar();
+            }
+        } else {
+            lastActiveTrainDisplayMode = mode;
+            liveTrainDisplayMode = mode;
+            showLiveTrains = true;
+            if (!isLiveTrainMapMode) {
+                const yearChanged = (currentYear !== 2026);
+                isLiveTrainMapMode = true;
+                currentYear = 2026;
+                updateStatsAndSidebar();
+                if (yearChanged) {
+                    renderMapLayers();
+                }
+            }
+        }
+
+        syncTrainModeCheckboxes();
         updateLiveTrainsOnMap(true);
     }
 
@@ -5885,7 +6005,7 @@
             Object.keys(liveTrainMarkers).forEach(key => removeTrainMarkerRecord(key));
             clearSharedLeaderOverlay();
             if (badgeEl) badgeEl.textContent = '已关闭';
-            if (quickEl) quickEl.textContent = '实时车次显示已关闭，勾选上方任一显示模式即可恢复。';
+            if (quickEl) quickEl.textContent = '当前仅展示开通线路（已隐藏车次位置），点击左侧“车次实时路线地图”或勾选上方显示模式即可恢复。';
             return;
         }
 
@@ -6202,7 +6322,6 @@
     }
 
     function jumpToTimeOfDay(hmsStr) {
-        if (currentYear < 2013) setYear(2026);
         const [h, m, s] = hmsStr.split(':').map(Number);
         const bj = epochToBeijingParts(getCurrentSimEpochMs());
         setManualBeijingEpoch(beijingPartsToEpochMs(bj.year, bj.month, bj.day, h || 0, m || 0, s || 0));
@@ -6315,9 +6434,8 @@
         const train = findTrainByAnyCode(singleCode);
         if (!train || !map) return;
 
-        if (currentYear < train.minYear) {
-            showMapNotice(`${singleCode} 次所经线路于 ${train.minYear} 年贯通，当前历史年份 (${currentYear}) 尚未全部通车。`);
-            return;
+        if (!isLiveTrainMapMode) {
+            selectLiveTrainMapMode();
         }
 
         const bj = epochToBeijingParts(getCurrentSimEpochMs());
@@ -6334,8 +6452,7 @@
     }
 
     function openTrainTabOrDemo() {
-        if (currentYear < 2016) setYear(2026);
-        if (liveTrainDisplayMode === 'off') setLiveTrainDisplayMode('auto');
+        if (!isLiveTrainMapMode) selectLiveTrainMapMode();
         if (window.innerWidth < 768 && isRightPanelOpen) toggleRightControlPanel(false);
         if (!isSidebarOpen) toggleLeftSidebar(true);
         switchTab('train');
