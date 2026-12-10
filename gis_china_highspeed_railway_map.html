@@ -502,16 +502,16 @@
                         <input type="checkbox" id="chkTrainRange1" checked onchange="toggleTrainNumberRange('g1_1000', this.checked)" class="rounded text-[#dc2626] accent-[#dc2626] focus:ring-0 w-3.5 h-3.5 cursor-pointer shrink-0" />
                         <span class="whitespace-nowrap">G1-1000</span>
                     </label>
-                    <label id="lblTrainRange2" class="flex items-center justify-center gap-1.5 px-2 py-1 rounded-md border border-red-200 bg-white text-[11px] font-semibold text-slate-800 cursor-pointer hover:border-[#dc2626] transition select-none">
-                        <input type="checkbox" id="chkTrainRange2" checked onchange="toggleTrainNumberRange('g1001_2000', this.checked)" class="rounded text-[#dc2626] accent-[#dc2626] focus:ring-0 w-3.5 h-3.5 cursor-pointer shrink-0" />
+                    <label id="lblTrainRange2" class="flex items-center justify-center gap-1.5 px-2 py-1 rounded-md border border-slate-200 bg-white/75 text-[11px] font-semibold text-slate-400 cursor-pointer hover:border-slate-300 transition select-none">
+                        <input type="checkbox" id="chkTrainRange2" onchange="toggleTrainNumberRange('g1001_2000', this.checked)" class="rounded text-[#dc2626] accent-[#dc2626] focus:ring-0 w-3.5 h-3.5 cursor-pointer shrink-0" />
                         <span class="whitespace-nowrap">G1001-2000</span>
                     </label>
-                    <label id="lblTrainRange3" class="flex items-center justify-center gap-1.5 px-2 py-1 rounded-md border border-red-200 bg-white text-[11px] font-semibold text-slate-800 cursor-pointer hover:border-[#dc2626] transition select-none">
-                        <input type="checkbox" id="chkTrainRange3" checked onchange="toggleTrainNumberRange('g2001_3000', this.checked)" class="rounded text-[#dc2626] accent-[#dc2626] focus:ring-0 w-3.5 h-3.5 cursor-pointer shrink-0" />
+                    <label id="lblTrainRange3" class="flex items-center justify-center gap-1.5 px-2 py-1 rounded-md border border-slate-200 bg-white/75 text-[11px] font-semibold text-slate-400 cursor-pointer hover:border-slate-300 transition select-none">
+                        <input type="checkbox" id="chkTrainRange3" onchange="toggleTrainNumberRange('g2001_3000', this.checked)" class="rounded text-[#dc2626] accent-[#dc2626] focus:ring-0 w-3.5 h-3.5 cursor-pointer shrink-0" />
                         <span class="whitespace-nowrap">G2001-3000</span>
                     </label>
-                    <label id="lblTrainRange4" class="flex items-center justify-center gap-1.5 px-2 py-1 rounded-md border border-red-200 bg-white text-[11px] font-semibold text-slate-800 cursor-pointer hover:border-[#dc2626] transition select-none">
-                        <input type="checkbox" id="chkTrainRange4" checked onchange="toggleTrainNumberRange('g3001_4000', this.checked)" class="rounded text-[#dc2626] accent-[#dc2626] focus:ring-0 w-3.5 h-3.5 cursor-pointer shrink-0" />
+                    <label id="lblTrainRange4" class="flex items-center justify-center gap-1.5 px-2 py-1 rounded-md border border-slate-200 bg-white/75 text-[11px] font-semibold text-slate-400 cursor-pointer hover:border-slate-300 transition select-none">
+                        <input type="checkbox" id="chkTrainRange4" onchange="toggleTrainNumberRange('g3001_4000', this.checked)" class="rounded text-[#dc2626] accent-[#dc2626] focus:ring-0 w-3.5 h-3.5 cursor-pointer shrink-0" />
                         <span class="whitespace-nowrap">G3001-4000</span>
                     </label>
                     <label id="lblTrainRange5" title="跨局高峰线高速动车组 (G4001–G4999)" class="flex items-center justify-center gap-1.5 px-2 py-1 rounded-md border border-slate-200 bg-white/75 text-[11px] font-semibold text-slate-400 cursor-pointer hover:border-slate-300 transition select-none">
@@ -521,6 +521,14 @@
                     <label id="lblTrainRange6" title="各铁路局管内高速动车组 (G5001–G9999)" class="flex items-center justify-center gap-1.5 px-2 py-1 rounded-md border border-slate-200 bg-white/75 text-[11px] font-semibold text-slate-400 cursor-pointer hover:border-slate-300 transition select-none">
                         <input type="checkbox" id="chkTrainRange6" onchange="toggleTrainNumberRange('g5001_9999', this.checked)" class="rounded text-[#dc2626] accent-[#dc2626] focus:ring-0 w-3.5 h-3.5 cursor-pointer shrink-0" />
                         <span class="whitespace-nowrap">G5001-9999</span>
+                    </label>
+                    <label id="lblTrainRangeAll" title="一键勾选 G1–G9999 全部车次号段" class="flex items-center justify-center gap-1.5 px-2 py-1 rounded-md border border-slate-200 bg-white/75 text-[11px] font-semibold text-slate-400 cursor-pointer hover:border-slate-300 transition select-none">
+                        <input type="checkbox" id="chkTrainRangeAll" onchange="toggleBatchTrainRanges('all', this.checked)" class="rounded text-[#dc2626] accent-[#dc2626] focus:ring-0 w-3.5 h-3.5 cursor-pointer shrink-0" />
+                        <span class="whitespace-nowrap">勾选全部</span>
+                    </label>
+                    <label id="lblTrainRangeNone" title="一键取消勾选全部车次号段" class="flex items-center justify-center gap-1.5 px-2 py-1 rounded-md border border-slate-200 bg-white/75 text-[11px] font-semibold text-slate-400 cursor-pointer hover:border-slate-300 transition select-none">
+                        <input type="checkbox" id="chkTrainRangeNone" onchange="toggleBatchTrainRanges('none', this.checked)" class="rounded text-[#dc2626] accent-[#dc2626] focus:ring-0 w-3.5 h-3.5 cursor-pointer shrink-0" />
+                        <span class="whitespace-nowrap">取消所有勾选</span>
                     </label>
                 </div>
             </div>
@@ -2938,9 +2946,9 @@
     let lastActiveTrainDisplayMode = 'auto';
     let enabledTrainRanges = {
         g1_1000: true,
-        g1001_2000: true,
-        g2001_3000: true,
-        g3001_4000: true,
+        g1001_2000: false,
+        g2001_3000: false,
+        g3001_4000: false,
         g4001_4999: false,
         g5001_9999: false
     };
@@ -4111,11 +4119,32 @@
         return Boolean(enabledTrainRanges.g1_1000 || enabledTrainRanges.g1001_2000 || enabledTrainRanges.g2001_3000 || enabledTrainRanges.g3001_4000 || enabledTrainRanges.g4001_4999 || enabledTrainRanges.g5001_9999);
     }
 
+    function isAllTrainRangesEnabled() {
+        return Boolean(
+            enabledTrainRanges.g1_1000 &&
+            enabledTrainRanges.g1001_2000 &&
+            enabledTrainRanges.g2001_3000 &&
+            enabledTrainRanges.g3001_4000 &&
+            enabledTrainRanges.g4001_4999 &&
+            enabledTrainRanges.g5001_9999
+        );
+    }
+
+    function setAllTrainRangesState(flag) {
+        const val = Boolean(flag);
+        enabledTrainRanges.g1_1000 = val;
+        enabledTrainRanges.g1001_2000 = val;
+        enabledTrainRanges.g2001_3000 = val;
+        enabledTrainRanges.g3001_4000 = val;
+        enabledTrainRanges.g4001_4999 = val;
+        enabledTrainRanges.g5001_9999 = val;
+    }
+
     function enableDefaultTrainRanges() {
         enabledTrainRanges.g1_1000 = true;
-        enabledTrainRanges.g1001_2000 = true;
-        enabledTrainRanges.g2001_3000 = true;
-        enabledTrainRanges.g3001_4000 = true;
+        enabledTrainRanges.g1001_2000 = false;
+        enabledTrainRanges.g2001_3000 = false;
+        enabledTrainRanges.g3001_4000 = false;
         enabledTrainRanges.g4001_4999 = false;
         enabledTrainRanges.g5001_9999 = false;
     }
@@ -4127,13 +4156,20 @@
         const chk4 = document.getElementById('chkTrainRange4');
         const chk5 = document.getElementById('chkTrainRange5');
         const chk6 = document.getElementById('chkTrainRange6');
+        const chkAll = document.getElementById('chkTrainRangeAll');
+        const chkNone = document.getElementById('chkTrainRangeNone');
         const lbl1 = document.getElementById('lblTrainRange1');
         const lbl2 = document.getElementById('lblTrainRange2');
         const lbl3 = document.getElementById('lblTrainRange3');
         const lbl4 = document.getElementById('lblTrainRange4');
         const lbl5 = document.getElementById('lblTrainRange5');
         const lbl6 = document.getElementById('lblTrainRange6');
+        const lblAll = document.getElementById('lblTrainRangeAll');
+        const lblNone = document.getElementById('lblTrainRangeNone');
         const grp = document.getElementById('trainRangeCheckboxGroup');
+
+        const allEnabled = isAllTrainRangesEnabled();
+        const noneEnabled = !hasAnyEnabledTrainRange();
 
         if (chk1) chk1.checked = Boolean(enabledTrainRanges.g1_1000);
         if (chk2) chk2.checked = Boolean(enabledTrainRanges.g1001_2000);
@@ -4141,6 +4177,8 @@
         if (chk4) chk4.checked = Boolean(enabledTrainRanges.g3001_4000);
         if (chk5) chk5.checked = Boolean(enabledTrainRanges.g4001_4999);
         if (chk6) chk6.checked = Boolean(enabledTrainRanges.g5001_9999);
+        if (chkAll) chkAll.checked = allEnabled;
+        if (chkNone) chkNone.checked = noneEnabled;
         if (grp) {
             grp.classList.toggle('opacity-60', !isLiveTrainMapMode);
         }
@@ -4153,6 +4191,28 @@
         if (lbl4) lbl4.className = (enabledTrainRanges.g3001_4000 && isLiveTrainMapMode) ? activeLblCls : mutedLblCls;
         if (lbl5) lbl5.className = (enabledTrainRanges.g4001_4999 && isLiveTrainMapMode) ? activeLblCls : mutedLblCls;
         if (lbl6) lbl6.className = (enabledTrainRanges.g5001_9999 && isLiveTrainMapMode) ? activeLblCls : mutedLblCls;
+        if (lblAll) lblAll.className = (allEnabled && isLiveTrainMapMode) ? activeLblCls : mutedLblCls;
+        if (lblNone) lblNone.className = (noneEnabled && isLiveTrainMapMode) ? activeLblCls : mutedLblCls;
+    }
+
+    function toggleBatchTrainRanges(mode, checked) {
+        if (mode === 'all') {
+            setAllTrainRangesState(Boolean(checked));
+            if (checked && !isLiveTrainMapMode) {
+                selectLiveTrainMapMode();
+                return;
+            }
+        } else if (mode === 'none') {
+            setAllTrainRangesState(false);
+        } else {
+            return;
+        }
+
+        syncTrainRangeCheckboxesUI();
+        updateStatsAndSidebar();
+        if (typeof updateLiveTrainsOnMap === 'function') {
+            updateLiveTrainsOnMap(true);
+        }
     }
 
     function toggleTrainNumberRange(rangeKey, checked) {
@@ -4421,7 +4481,7 @@
                     : [];
                 const uncheckedRangeHint = matchedUnchecked.length > 0
                     ? `<div class="mt-3 text-left bg-blue-50 border border-blue-200 text-blue-800 rounded-lg p-2.5 text-[11px] leading-relaxed">
-                           已收录 <b>${matchedUnchecked.slice(0, 8).map(e => e.singleCode).join('、')}</b>${matchedUnchecked.length > 8 ? ' 等车次' : ''}，所属号段当前未勾选；请在上方勾选 <b>G4001-4999</b> 或 <b>G5001-9999</b> 等对应号段后显示追踪。
+                           已收录 <b>${matchedUnchecked.slice(0, 8).map(e => e.singleCode).join('、')}</b>${matchedUnchecked.length > 8 ? ' 等车次' : ''}，所属号段当前未勾选；请在上方勾选对应车次号段（如 <b>G1001-2000</b> 至 <b>G5001-9999</b>）后显示追踪。
                        </div>`
                     : '';
                 const unassignedHint = matchedUnassigned.length > 0
@@ -5039,7 +5099,7 @@
     let isRealtimeSync = true;               // 是否处于真实北京时间同步状态
     let isClockRunning = true;               // 秒针是否持续走动（手动切换任意时间仍保持 true 走表）
     let pausedEpochMs = null;                // 仅当点击暂停键时记录冻结时间戳
-    let liveTrainDisplayMode = 'auto';       // 'off': 关闭显示 | 'mini': 只显示列车标号 | 'auto': 自动展开全量信息牌 (z<=7紧凑 / z>=8展开)
+    let liveTrainDisplayMode = 'auto';       // 'off': 关闭显示 | 'mini': 只显示列车标号 | 'auto': 自动展开全量信息牌 (z<=8紧凑 / z>=9展开)
     let showLiveTrains = true;
     let focusedTrainNo = null;
     let followTrainNo = null;
@@ -5734,7 +5794,7 @@
         const vw = mapSize.x;
         const vh = mapSize.y;
         const zoom = map.getZoom();
-        const isCompactBase = (liveTrainDisplayMode === 'mini') || (zoom <= 7);
+        const isCompactBase = (liveTrainDisplayMode === 'mini') || (zoom <= 8);
 
         // 第一阶段：统一更新展开/紧凑类名与层级偏移，避免读写交错触发多次回流
         const needContainerCoords = !isCompactBase || Boolean(focusedTrainNo) || Boolean(followTrainNo);
@@ -5745,7 +5805,7 @@
             const isPopupOpen = rec.arrowMarker.isPopupOpen();
             const isPinnedInAuto = (liveTrainDisplayMode === 'auto') &&
                                    ((focusedTrainNo === key) || (followTrainNo === key) || isPopupOpen);
-            // 注意：切勿把 isHovered 计入 showFull，否则在 zoom <= 7 悬停微标时微标瞬间隐藏、全量框偏移至侧方会导致脱靶闪烁
+            // 注意：切勿把 isHovered 计入 showFull，否则在 zoom <= 8 悬停微标时微标瞬间隐藏、全量框偏移至侧方会导致脱靶闪烁
             const showFull = (liveTrainDisplayMode === 'auto') && (!isCompactBase || isPinnedInAuto);
             const isHighlighted = isHovered || (focusedTrainNo === key) || (followTrainNo === key) || isPopupOpen;
             const zOff = isHovered ? 3600 : (isHighlighted ? 2800 : 2000);
